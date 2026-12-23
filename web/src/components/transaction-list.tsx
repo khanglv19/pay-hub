@@ -2,7 +2,7 @@ import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { dayLabel, formatMoney, formatTime } from "@/lib/format";
-import { STATUS_LABEL } from "@/lib/transaction";
+import { STATUS_LABEL, TYPE_LABEL } from "@/lib/transaction";
 import type { Transaction } from "@/lib/types";
 
 export function TransactionList({ items }: { items: Transaction[] }) {
@@ -37,6 +37,7 @@ function Row({ transaction }: { transaction: Transaction }) {
           <span className="block truncate font-medium">{transaction.counterpartyName}</span>
           <span className="block truncate text-sm text-muted">
             {formatTime(transaction.createdAt)}
+            {transaction.type !== "TRANSFER" && `, ${TYPE_LABEL[transaction.type].toLowerCase()}`}
             {transaction.note && `, ${transaction.note}`}
             {!succeeded && `, ${STATUS_LABEL[transaction.status].toLowerCase()}`}
           </span>

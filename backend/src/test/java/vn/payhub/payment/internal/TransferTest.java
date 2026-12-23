@@ -119,11 +119,11 @@ class TransferTest {
 
         assertThat(transfer(sender, receiver, 999, newKey())).isEqualTo("AMOUNT_TOO_SMALL");
         assertThat(transfer(sender, sender, 10_000, newKey())).isEqualTo("SELF_TRANSFER");
-        assertThat(transfer(sender, receiver, 60_000_000, newKey())).isEqualTo("OK");
+        assertThat(strongTransfer(sender, receiver, 60_000_000)).isEqualTo("OK");
         assertThat(transfer(sender, receiver, 40_000_001, newKey())).isEqualTo("MONTHLY_LIMIT_EXCEEDED");
-        assertThat(transfer(sender, receiver, 40_000_000, newKey())).isEqualTo("OK");
+        assertThat(strongTransfer(sender, receiver, 40_000_000)).isEqualTo("OK");
         assertThatThrownBy(() -> transfers.transfer(new TransferService.Command(sender.id(), "0899999999",
-                Money.of(10_000), null, Wallets.PIN, newKey()))).hasMessageContaining("chưa có ví");
+                Money.of(10_000), null, Wallets.PIN, newKey(), new Proof(null, null)))).hasMessageContaining("chưa có ví");
     }
 
     @Test
@@ -214,8 +214,15 @@ class TransferTest {
         return outcome(command(from, to, amount, key));
     }
 
+    private String strongTransfer(UserInfo from, UserInfo to, long amount) {
+        String stepUp = wallets.stepUp(from, "TRANSFER", to.phone(), amount);
+        return outcome(new TransferService.Command(from.id(), to.phone(), Money.of(amount), null, Wallets.PIN, newKey(),
+                new Proof(stepUp, null)));
+    }
+
     private String transferWithPin(UserInfo from, UserInfo to, String pin) {
-        return outcome(new TransferService.Command(from.id(), to.phone(), Money.of(10_000), null, pin, newKey()));
+        return outcome(new TransferService.Command(from.id(), to.phone(), Money.of(10_000), null, pin, newKey(),
+                new Proof(null, null)));
     }
 
     private String outcome(TransferService.Command command) {
@@ -228,7 +235,8 @@ class TransferTest {
     }
 
     private static TransferService.Command command(UserInfo from, UserInfo to, long amount, String key) {
-        return new TransferService.Command(from.id(), to.phone(), Money.of(amount), "test", Wallets.PIN, key);
+        return new TransferService.Command(from.id(), to.phone(), Money.of(amount), "test", Wallets.PIN, key,
+                new Proof(null, null));
     }
 
     private static String newKey() {

@@ -50,6 +50,7 @@ services:
       PAYHUB_APP_PASSWORD: ${PAYHUB_APP_PASSWORD}
       PAYHUB_JWT_SECRET: ${PAYHUB_JWT_SECRET:?chưa có trong deploy/.env}
       PAYHUB_DATA_KEY: ${PAYHUB_DATA_KEY:?chưa có trong deploy/.env}
+      PAYHUB_ADMIN_PASSWORD: ${PAYHUB_ADMIN_PASSWORD:-}
       PAYHUB_MAIL_HOST: mailpit
       PAYHUB_BANK_URL: http://bank:8090
       PAYHUB_BANK_API_KEY: ${PAYHUB_BANK_API_KEY}

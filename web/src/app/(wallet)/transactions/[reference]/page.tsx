@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { RefreshWhileWaiting } from "@/components/refresh-while-waiting";
 import { buttonStyle } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, load } from "@/lib/api";
 import { formatDay, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { STATUS_LABEL } from "@/lib/transaction";
-import type { Transaction } from "@/lib/types";
+import type { Dispute, Transaction } from "@/lib/types";
 
-import { RefreshWhileWaiting } from "./refresh-while-waiting";
+import { DisputeSection } from "./dispute-section";
+import { Refund } from "./refund";
 
 export const metadata: Metadata = { title: "Chi tiết giao dịch" };
 
@@ -23,6 +25,9 @@ const TITLE = {
   TRANSFER: { IN: "Đã nhận", OUT: "Đã chuyển" },
   TOP_UP: { IN: "Nạp tiền", OUT: "Nạp tiền" },
   WITHDRAWAL: { IN: "Rút tiền", OUT: "Rút tiền" },
+  QR_PAYMENT: { IN: "Khách trả qua QR", OUT: "Đã trả cửa hàng" },
+  REFUND: { IN: "Được hoàn tiền", OUT: "Đã hoàn tiền" },
+  ADJUSTMENT: { IN: "PayHub điều chỉnh cộng", OUT: "PayHub điều chỉnh trừ" },
 };
 
 export default async function TransactionPage({
@@ -39,13 +44,18 @@ export default async function TransactionPage({
     throw new Error(result.code);
   }
   const transaction = result.data;
+  const disputes = await load<Dispute[]>(`/disputes?reference=${encodeURIComponent(reference)}`);
   const incoming = transaction.direction === "IN";
-  const bank = transaction.type !== "TRANSFER";
+  const bank = transaction.type === "TOP_UP" || transaction.type === "WITHDRAWAL";
+  const adjustment = transaction.type === "ADJUSTMENT";
   const rows = [
     [incoming ? "Từ" : "Đến", transaction.counterpartyName],
-    [bank ? "Số tài khoản" : "Số điện thoại", transaction.counterpartyAccount],
-    ...(bank ? [] : [["Lời nhắn", transaction.note ?? "Không có"]]),
-    ["Phí", transaction.fee === 0 ? "Miễn phí" : formatMoney(transaction.fee)],
+    ...(adjustment ? [] : [[bank ? "Số tài khoản" : "Số điện thoại", transaction.counterpartyAccount]]),
+    ...(bank ? [] : [[adjustment ? "Lý do" : "Nội dung", transaction.note ?? "Không có"]]),
+    ...(adjustment ? [] : [["Phí", transaction.fee === 0 ? "Miễn phí" : formatMoney(transaction.fee)]]),
+    ...(transaction.fee > 0 && transaction.type === "QR_PAYMENT"
+      ? [["Thực nhận", formatMoney(transaction.amount - transaction.fee)]]
+      : []),
     ["Thời gian", `${formatTime(transaction.createdAt)}, ${formatDay(transaction.createdAt)}`],
     ["Mã giao dịch", transaction.reference],
   ];
@@ -89,6 +99,26 @@ export default async function TransactionPage({
           {transaction.failureReason} {incoming ? "Ví của bạn không thay đổi." : "Tiền và phí đã về lại ví."}
         </p>
       )}
+      {transaction.refundedRef && (
+        <p className="mt-4">
+          Đã hoàn tiền,{" "}
+          <Link href={`/transactions/${transaction.refundedRef}`} className="font-medium text-note underline underline-offset-4">
+            xem giao dịch hoàn
+          </Link>
+          .
+        </p>
+      )}
+      {transaction.originalRef && (
+        <p className="mt-4">
+          Hoàn cho{" "}
+          <Link href={`/transactions/${transaction.originalRef}`} className="font-medium text-note underline underline-offset-4">
+            giao dịch {transaction.originalRef}
+          </Link>
+          .
+        </p>
+      )}
+      {transaction.refundable && <Refund reference={transaction.reference} amount={transaction.amount} />}
+      <DisputeSection reference={transaction.reference} disputes={disputes} />
       <Link href="/" className={`mt-5 ${buttonStyle}`}>
         Về ví
       </Link>

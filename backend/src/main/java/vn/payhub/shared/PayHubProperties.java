@@ -11,10 +11,23 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("payhub")
 public record PayHubProperties(String jwtSecret, String dataKey, Duration accessTokenTtl, Duration refreshTokenTtl,
-        String mailFrom, Transfer transfer, BankTransfer bankTransfer, Bank bank) {
+        String mailFrom, Transfer transfer, StepUp stepUp, BankTransfer bankTransfer, Bank bank) {
 
     /** Đơn vị là đồng. */
     public record Transfer(long minAmount, long monthlyLimit) {
+    }
+
+    /**
+     * Ngưỡng phải xác thực tăng cường, theo Quyết định 2345 của Ngân hàng Nhà nước.
+     *
+     * @param singleAmount một lần chuyển hoặc rút vượt mức này
+     * @param dailyAmount tổng chuyển và rút trong ngày, tính từ lần xác thực gần nhất
+     * @param qrDailyAmount tổng thanh toán QR trong ngày
+     * @param newDeviceAmount từ mức này, thiết bị lạ phải xác thực
+     * @param burstCount số giao dịch liên tiếp trong {@code burstWindow} thì coi là bất thường
+     */
+    public record StepUp(long singleAmount, long dailyAmount, long qrDailyAmount, long newDeviceAmount, int burstCount,
+            Duration burstWindow) {
     }
 
     /** Giới hạn mỗi lần nạp hoặc rút. */

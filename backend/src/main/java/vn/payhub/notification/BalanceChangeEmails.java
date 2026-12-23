@@ -35,8 +35,14 @@ class BalanceChangeEmails {
         if (event.senderId() == null) {
             return;
         }
-        String description = event.type() == TransactionType.WITHDRAWAL ? "Rút tiền về " : "Chuyển tiền đến ";
-        send(event.senderId(), "-" + event.amount().plus(event.fee()).display(), description + event.receiverName(), event);
+        String description = switch (event.type()) {
+            case WITHDRAWAL -> "Rút tiền về ";
+            case QR_PAYMENT -> "Thanh toán cho ";
+            case REFUND -> "Hoàn tiền cho ";
+            case ADJUSTMENT -> "Điều chỉnh giảm bởi ";
+            case TRANSFER, TOP_UP -> "Chuyển tiền đến ";
+        };
+        send(event.senderId(), "-" + event.debited().display(), description + event.receiverName(), event);
     }
 
     @ApplicationModuleListener
@@ -44,8 +50,14 @@ class BalanceChangeEmails {
         if (event.receiverId() == null) {
             return;
         }
-        String description = event.type() == TransactionType.TOP_UP ? "Nạp tiền từ " : "Nhận tiền từ ";
-        send(event.receiverId(), "+" + event.amount().display(), description + event.senderName(), event);
+        String description = switch (event.type()) {
+            case TOP_UP -> "Nạp tiền từ ";
+            case QR_PAYMENT -> "Khách thanh toán: ";
+            case REFUND -> "Được hoàn tiền từ ";
+            case ADJUSTMENT -> "Điều chỉnh tăng bởi ";
+            case TRANSFER, WITHDRAWAL -> "Nhận tiền từ ";
+        };
+        send(event.receiverId(), "+" + event.credited().display(), description + event.senderName(), event);
     }
 
     @ApplicationModuleListener

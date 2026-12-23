@@ -10,8 +10,10 @@ import vn.payhub.identity.PinVerifier;
 import vn.payhub.identity.UserDirectory;
 import vn.payhub.identity.UserInfo;
 import vn.payhub.ledger.AccountRef;
+import vn.payhub.ledger.AccountRef.SystemAccount;
 import vn.payhub.ledger.JournalRequest;
 import vn.payhub.ledger.Ledger;
+import vn.payhub.payment.TransactionType;
 import vn.payhub.shared.ApiException;
 import vn.payhub.shared.Money;
 import vn.payhub.shared.PayHubProperties;
@@ -20,7 +22,8 @@ import vn.payhub.shared.PhoneNumber;
 @Service
 class TransferService {
 
-    record Command(long senderId, String receiverPhone, Money amount, String note, String pin, String idempotencyKey) {
+    record Command(long senderId, String receiverPhone, Money amount, String note, String pin, String idempotencyKey,
+            Proof proof) {
     }
 
     private final PinVerifier pins;
@@ -29,12 +32,14 @@ class TransferService {
     private final TransactionRepository transactions;
     private final OnceOnly onceOnly;
     private final MonthlyLimit monthlyLimit;
+    private final FeeRules fees;
+    private final StepUpPolicy stepUp;
     private final ApplicationEventPublisher events;
     private final PayHubProperties properties;
     private final Clock clock;
 
     TransferService(PinVerifier pins, UserDirectory users, Ledger ledger, TransactionRepository transactions,
-            OnceOnly onceOnly, MonthlyLimit monthlyLimit, ApplicationEventPublisher events,
+            OnceOnly onceOnly, MonthlyLimit monthlyLimit, FeeRules fees, StepUpPolicy stepUp, ApplicationEventPublisher events,
             PayHubProperties properties, Clock clock) {
         this.pins = pins;
         this.users = users;
@@ -42,6 +47,8 @@ class TransferService {
         this.transactions = transactions;
         this.onceOnly = onceOnly;
         this.monthlyLimit = monthlyLimit;
+        this.fees = fees;
+        this.stepUp = stepUp;
         this.events = events;
         this.properties = properties;
         this.clock = clock;
@@ -74,12 +81,16 @@ class TransferService {
         ledger.lockWallets(List.of(sender.id(), receiver.id()));
         monthlyLimit.consume(sender.id(), command.amount());
 
-        Transaction saved = transactions.save(Transaction.transfer(reference, sender, receiver, command.amount(),
-                Money.ZERO, note, clock.instant()));
+        Transaction transaction = Transaction.transfer(reference, sender, receiver, command.amount(),
+                fees.feeFor(TransactionType.TRANSFER, command.amount()), note, clock.instant());
         ledger.post(JournalRequest.of(reference, "TRANSFER")
-                .debit(AccountRef.wallet(sender.id()), command.amount())
-                .credit(AccountRef.wallet(receiver.id()), command.amount())
+                .debit(AccountRef.wallet(sender.id()), transaction.debited())
+                .credit(AccountRef.wallet(receiver.id()), transaction.credited())
+                .creditIfPositive(SystemAccount.FEE_REVENUE, transaction.fee())
                 .build());
+        transaction.strongAuth(stepUp.check(sender.id(), TransactionType.TRANSFER, receiverPhone, command.amount(),
+                command.proof()));
+        Transaction saved = transactions.save(transaction);
         events.publishEvent(saved.toEvent());
         return saved;
     }

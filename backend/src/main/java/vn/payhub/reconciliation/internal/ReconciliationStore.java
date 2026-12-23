@@ -144,6 +144,10 @@ class ReconciliationStore {
                 .update();
     }
 
+    int openMismatches() {
+        return jdbc.sql("SELECT COUNT(*) FROM rc_mismatches WHERE status = 'OPEN'").query(Integer.class).single();
+    }
+
     boolean resolve(long id, String resolution) {
         return jdbc.sql("""
                 UPDATE rc_mismatches SET status = 'RESOLVED', resolved_at = :now, resolution = :resolution

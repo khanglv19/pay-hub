@@ -3,12 +3,16 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ACCESS_COOKIE, BACKEND_URL } from "./session";
+import { ACCESS_COOKIE, BACKEND_URL, STAFF_COOKIE } from "./session";
 
 export type Failure = { ok: false; code: string; message: string };
 export type Result<T> = { ok: true; data: T } | Failure;
 
-type Options = { body?: unknown; headers?: Record<string, string>; anonymous?: boolean };
+type Session = { cookie: string; login: string };
+type Options = { body?: unknown; headers?: Record<string, string>; anonymous?: boolean; session?: Session };
+
+const CUSTOMER: Session = { cookie: ACCESS_COOKIE, login: "/login?expired=1" };
+const STAFF: Session = { cookie: STAFF_COOKIE, login: "/admin/login?expired=1" };
 
 const UNAVAILABLE: Failure = {
   ok: false,
@@ -16,13 +20,16 @@ const UNAVAILABLE: Failure = {
   message: "Không kết nối được tới PayHub. Kiểm tra mạng rồi thử lại.",
 };
 
-export async function api<T = void>(method: "GET" | "POST", path: string, options: Options = {}): Promise<Result<T>> {
+type Method = "GET" | "POST" | "PUT";
+
+export async function api<T = void>(method: Method, path: string, options: Options = {}): Promise<Result<T>> {
+  const session = options.session ?? CUSTOMER;
   const headers: Record<string, string> = { ...options.headers };
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
   if (!options.anonymous) {
-    const token = (await cookies()).get(ACCESS_COOKIE)?.value;
+    const token = (await cookies()).get(session.cookie)?.value;
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
@@ -40,7 +47,7 @@ export async function api<T = void>(method: "GET" | "POST", path: string, option
     return UNAVAILABLE;
   }
   if (response.status === 401 && !options.anonymous) {
-    redirect("/login?expired=1");
+    redirect(session.login);
   }
   if (response.ok) {
     return { ok: true, data: (text ? JSON.parse(text) : undefined) as T };
@@ -59,7 +66,17 @@ export async function api<T = void>(method: "GET" | "POST", path: string, option
 
 /** Dùng khi vẽ trang: không có dữ liệu thì để error.tsx hiển thị. */
 export async function load<T>(path: string): Promise<T> {
-  const result = await api<T>("GET", path);
+  return dataOf(path, await api<T>("GET", path));
+}
+
+export const staffApi = <T = void>(method: Method, path: string, body?: unknown) =>
+  api<T>(method, `/admin${path}`, { body, session: STAFF });
+
+export async function staffLoad<T>(path: string): Promise<T> {
+  return dataOf(path, await staffApi<T>("GET", path));
+}
+
+function dataOf<T>(path: string, result: Result<T>): T {
   if (!result.ok) {
     throw new Error(`${path}: ${result.code}`);
   }

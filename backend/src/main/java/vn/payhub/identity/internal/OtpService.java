@@ -31,6 +31,15 @@ class OtpService {
     }
 
     void issue(User user, Otp.Purpose purpose) {
+        issue(user, purpose, switch (purpose) {
+            case VERIFY_EMAIL -> "xác minh email";
+            case RESET_PIN -> "đặt lại mã PIN";
+            case RESET_PASSWORD -> "đặt lại mật khẩu";
+            case STEP_UP -> "xác nhận giao dịch";
+        });
+    }
+
+    void issue(User user, Otp.Purpose purpose, String action) {
         Instant now = clock.instant();
         otps.findFirstByUserIdAndPurposeOrderByIdDesc(user.id(), purpose)
                 .filter(previous -> !previous.canResend(now))
@@ -39,11 +48,6 @@ class OtpService {
                 });
         String code = "%06d".formatted(random.nextInt(1_000_000));
         otps.save(new Otp(user.id(), purpose, hash(user, purpose, code), now));
-        String action = switch (purpose) {
-            case VERIFY_EMAIL -> "xác minh email";
-            case RESET_PIN -> "đặt lại mã PIN";
-            case RESET_PASSWORD -> "đặt lại mật khẩu";
-        };
         emailSender.sendAfterCommit(user.email(), "Mã " + action + " PayHub", """
                 Mã %s của bạn là: %s
 

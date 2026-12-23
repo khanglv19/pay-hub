@@ -23,9 +23,16 @@ Trao đổi với chủ dự án (Khang) bằng tiếng Việt đơn giản.
 - Cả hệ thống: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build` (web :3100, API :8080, hộp thư :8025, ngân hàng :8090)
 - Test backend: `cd backend && mvn test` (cần Docker; một test: `mvn test -Dtest=TransferTest`)
 - Test ngân hàng: `cd bank-simulator && mvn test`; thử lỗi ngẫu nhiên: `node --env-file=deploy/.env tools/bank-chaos.ts`
+- Kịch bản trình duyệt (cần cả hệ thống đang chạy với dữ liệu demo): `cd web && npm run e2e`
 - Web: `cd web && npm run build && npm run lint` (đọc `web/AGENTS.md`: Next.js 16 khác bản cũ)
 
 ## Điểm dễ vướng
+
+- Token khách và token nhân viên khác nhau (claim `staff`): `/api/v1/admin/**` chỉ nhận nhân viên, phần còn lại chỉ nhận khách. Vai trò kiểm tra bằng `StaffService.require` trong từng endpoint, đọc lại từ database mỗi lần.
+- Việc gì của nhân viên cũng phải gọi `AuditLog.record` trong cùng transaction với việc đó.
+- Giao dịch trừ tiền của khách phải qua `StepUpPolicy.check` khi đang giữ khóa ví. Một lần xác thực tăng cường gắn với đúng loại, người nhận và số tiền.
+- Người bán chưa được miễn hạn mức tháng khi tự chuyển tiền đi; tiền nhận, hoàn và rút thì không tính vào hạn mức.
+- Trên web, khóa chống lặp lấy từ `newIdempotencyKey()` ở máy chủ, vì `crypto.randomUUID` của trình duyệt không có khi mở bằng địa chỉ LAN không https.
 
 - Dịch vụ cần lưu lại lần nhập sai (OTP, PIN, mật khẩu) dùng `noRollbackFor = ApiException.class`, nên phải kiểm tra trước rồi mới ghi.
 - `BankOrderCompleted` phải nghe đồng bộ (`@EventListener`), không dùng `@ApplicationModuleListener`: tiền và lệnh phải chốt trong cùng transaction.

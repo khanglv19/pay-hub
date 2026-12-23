@@ -2,12 +2,14 @@
 
 import { randomUUID } from "node:crypto";
 
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { api, type Failure } from "./api";
+import { deviceHeader } from "./device";
 import { ACCESS_COOKIE, REFRESH_COOKIE, sessionCookies, type Tokens } from "./session";
-import type { FormState, Transaction } from "./types";
+import type { ActionFailure, FormState, QrCode, StepUpAction, Transaction } from "./types";
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "");
 
@@ -119,6 +121,37 @@ export async function confirmBankLink(requestId: string, otp: string): Promise<F
   redirect("/");
 }
 
+/** Mọi giao dịch trừ tiền đều đi qua đây: khóa chống lặp, thiết bị và lần xác thực tăng cường nếu có. */
+async function pay(
+  path: string,
+  body: Record<string, unknown>,
+  { idempotencyKey, stepUpId }: { idempotencyKey: string; stepUpId?: string },
+): Promise<Failure> {
+  const result = await api<Transaction>("POST", path, {
+    body,
+    headers: {
+      "Idempotency-Key": idempotencyKey,
+      ...(await deviceHeader()),
+      ...(stepUpId && { "X-Step-Up": stepUpId }),
+    },
+  });
+  if (!result.ok) return result;
+  redirect(`/transactions/${result.data.reference}?new=1`);
+}
+
+export async function requestStepUp(action: StepUpAction): Promise<{ ok: true; id: string } | Failure> {
+  const result = await api<{ id: string }>("POST", "/step-ups", { body: action });
+  return result.ok ? { ok: true, id: result.data.id } : result;
+}
+
+export async function verifyStepUp(id: string, otp: string, face: "OWNER" | "SOMEONE_ELSE"): Promise<ActionFailure> {
+  const result = await api("POST", `/step-ups/${encodeURIComponent(id)}/verify`, {
+    body: { otp, face },
+    headers: await deviceHeader(),
+  });
+  return result.ok ? undefined : result;
+}
+
 export async function newIdempotencyKey(): Promise<string> {
   return randomUUID();
 }
@@ -128,13 +161,10 @@ export async function moveBankMoney(request: {
   amount: number;
   pin: string;
   idempotencyKey: string;
+  stepUpId?: string;
 }): Promise<Failure> {
-  const result = await api<Transaction>("POST", `/${request.kind}`, {
-    body: { amount: request.amount, pin: request.pin },
-    headers: { "Idempotency-Key": request.idempotencyKey },
-  });
-  if (!result.ok) return result;
-  redirect(`/transactions/${result.data.reference}?new=1`);
+  const { kind, amount, pin, ...proof } = request;
+  return pay(`/${kind}`, { amount, pin }, proof);
 }
 
 export type TransferDraft = { ok: true; phone: string; maskedName: string; idempotencyKey: string } | Failure;
@@ -154,12 +184,43 @@ export async function transfer(request: {
   note: string;
   pin: string;
   idempotencyKey: string;
+  stepUpId?: string;
 }): Promise<Failure> {
+  const { idempotencyKey, stepUpId, ...body } = request;
+  return pay("/transfers", body, { idempotencyKey, stepUpId });
+}
+
+export async function payQr(request: {
+  code: string;
+  amount: number;
+  pin: string;
+  idempotencyKey: string;
+  stepUpId?: string;
+}): Promise<Failure> {
+  const { idempotencyKey, stepUpId, ...body } = request;
+  return pay("/qr-payments", body, { idempotencyKey, stepUpId });
+}
+
+export async function refund(request: { reference: string; pin: string; idempotencyKey: string }): Promise<Failure> {
   const { idempotencyKey, ...body } = request;
-  const result = await api<Transaction>("POST", "/transfers", {
-    body,
-    headers: { "Idempotency-Key": idempotencyKey },
-  });
+  return pay("/merchant/refunds", body, { idempotencyKey });
+}
+
+export async function openShop(_: FormState, form: FormData): Promise<FormState> {
+  const result = await api("POST", "/merchant", { body: { shopName: field(form, "shopName") } });
+  if (!result.ok) return { error: result.message };
+  redirect("/shop");
+}
+
+export async function createQrCode(amount: number, description: string): Promise<ActionFailure> {
+  const result = await api<QrCode>("POST", "/merchant/qr-codes", { body: { amount, description } });
   if (!result.ok) return result;
-  redirect(`/transactions/${result.data.reference}?new=1`);
+  redirect(`/shop/qr/${result.data.code}`);
+}
+
+export async function openDispute(reference: string, message: string): Promise<ActionFailure> {
+  const result = await api("POST", "/disputes", { body: { reference, message } });
+  if (!result.ok) return result;
+  revalidatePath(`/transactions/${reference}`);
+  return undefined;
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { House, ReceiptText, Send, UserRound } from "lucide-react";
+import { House, QrCode, ReceiptText, Send, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/", label: "Ví", icon: House },
   { href: "/transfer", label: "Chuyển tiền", icon: Send },
+  { href: "/pay", label: "Quét QR", icon: QrCode },
   { href: "/history", label: "Lịch sử", icon: ReceiptText },
   { href: "/account", label: "Tài khoản", icon: UserRound },
 ];
@@ -19,7 +20,7 @@ export function Nav() {
       className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:static lg:border-t-0 lg:border-r lg:px-4 lg:py-10"
     >
       <p className="mb-8 hidden px-3 text-2xl font-bold tracking-tight text-note-deep lg:block">PayHub</p>
-      <ul className="grid grid-cols-4 lg:grid-cols-1 lg:gap-1">
+      <ul className="grid grid-cols-5 lg:grid-cols-1 lg:gap-1">
         {LINKS.map(({ href, label, icon: Icon }) => {
           const active = pathname === href;
           return (

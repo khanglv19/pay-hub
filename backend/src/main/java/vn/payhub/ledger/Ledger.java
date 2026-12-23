@@ -16,6 +16,11 @@ public interface Ledger {
      */
     void lockWallets(Collection<Long> userIds);
 
+    boolean isWalletLocked(long userId);
+
+    /** Ví bị khóa không giao dịch được, nhưng tiền đang đi dở vẫn về. */
+    void setWalletLocked(long userId, boolean locked);
+
     /**
      * Ghi một bút toán. Phải chạy trong transaction của bên gọi để giao dịch và sổ cái cùng thành công
      * hoặc cùng bị hủy. Không từ chối ví bị khóa: tiền đang đi dở vẫn phải về đúng chỗ. Giao dịch mới thì gọi
