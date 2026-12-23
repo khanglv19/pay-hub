@@ -15,3 +15,10 @@ export function dayLabel(iso: string): string {
   if (label === day.format(now - 24 * 60 * 60 * 1000)) return "Hôm qua";
   return label;
 }
+
+/** Ngày không có giờ, dạng 2026-12-23. */
+export const formatPlainDay = (date: string) => date.split("-").reverse().join("/");
+
+/** Ngày theo giờ Việt Nam, dạng 2026-12-23. */
+export const vietnamDate = (offsetDays = 0) =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: VIETNAM }).format(Date.now() + offsetDays * 24 * 60 * 60 * 1000);

@@ -1,11 +1,16 @@
 package vn.payhub.support;
 
+import java.time.Clock;
+import java.time.ZoneOffset;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import vn.payhub.bankgateway.BankGateway;
+import vn.payhub.identity.StepUps;
 import vn.payhub.identity.UserDirectory;
 import vn.payhub.identity.UserInfo;
 import vn.payhub.identity.UserProvisioning;
@@ -33,6 +38,10 @@ public class Wallets {
     @Autowired
     private BankGateway bank;
     @Autowired
+    private JdbcClient jdbc;
+    @Autowired
+    private Clock clock;
+    @Autowired
     private TransactionTemplate transaction;
 
     public static String linkToken(String phone) {
@@ -41,6 +50,16 @@ public class Wallets {
 
     public String nextPhone() {
         return "09%08d".formatted(counter.incrementAndGet());
+    }
+
+    /** Một lần xác thực tăng cường đã xong, đi tắt qua OTP. */
+    public String stepUp(UserInfo user, String type, String target, long amount) {
+        String id = UUID.randomUUID().toString();
+        jdbc.sql("INSERT INTO id_step_ups (id, user_id, action, created_at, verified_at) VALUES (?, ?, ?, ?, ?)")
+                .params(id, user.id(), StepUps.action(type, target, amount), clock.instant().atOffset(ZoneOffset.UTC),
+                        clock.instant().atOffset(ZoneOffset.UTC))
+                .update();
+        return id;
     }
 
     public UserInfo create(long balance) {

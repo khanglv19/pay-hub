@@ -2,6 +2,8 @@ import type { ResponseCookie } from "next/dist/compiled/@edge-runtime/cookies";
 
 export const ACCESS_COOKIE = "ph_at";
 export const REFRESH_COOKIE = "ph_rt";
+/** Phiên của nhân viên, tách hẳn phiên của khách nên có thể mở cả hai cùng lúc. */
+export const STAFF_COOKIE = "ph_staff";
 export const BACKEND_URL = process.env.PAYHUB_BACKEND_URL ?? "http://localhost:8080";
 
 export type Tokens = { accessToken: string; expiresInSeconds: number; refreshToken: string };

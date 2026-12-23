@@ -1,4 +1,4 @@
-import { Download, Landmark, Send } from "lucide-react";
+import { Download, Landmark, Send, Store } from "lucide-react";
 import Link from "next/link";
 
 import { Guilloche } from "@/components/guilloche";
@@ -15,7 +15,7 @@ export default async function HomePage() {
   ]);
   const usedPercent = Math.min(100, (wallet.monthlyUsed / wallet.monthlyLimit) * 100);
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12">
       <div>
         <section className="relative overflow-hidden rounded-2xl bg-note-deep p-5 text-white">
           <Guilloche className="absolute -right-24 -bottom-32 size-96 [mask-image:linear-gradient(to_right,transparent_10%,#000_60%)] text-white/30" />
@@ -36,15 +36,16 @@ export default async function HomePage() {
           <Send aria-hidden className="size-5" />
           Chuyển tiền
         </Link>
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-3 gap-2">
           {[
             { href: "/top-up", label: "Nạp tiền", icon: Download },
             { href: "/withdraw", label: "Rút tiền", icon: Landmark },
+            { href: "/shop", label: "Cửa hàng", icon: Store },
           ].map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line bg-white font-semibold hover:border-muted"
+              className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-white text-sm font-semibold hover:border-muted"
             >
               <Icon aria-hidden className="size-5 text-note" />
               {label}
@@ -52,13 +53,16 @@ export default async function HomePage() {
           ))}
         </div>
         <section className="mt-6">
-          <h2 className="text-sm text-muted">Hạn mức chuyển tháng này</h2>
+          <h2 className="text-sm text-muted">Hạn mức chuyển và trả tháng này</h2>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
             <div className="h-full rounded-full bg-lotus" style={{ width: `${usedPercent}%` }} />
           </div>
           <p className="mt-2 text-sm tabular-nums">
-            Đã chuyển {formatMoney(wallet.monthlyUsed)} trên {formatMoney(wallet.monthlyLimit)}
+            Đã dùng {formatMoney(wallet.monthlyUsed)} trên {formatMoney(wallet.monthlyLimit)}
           </p>
+          <Link href="/limits" className="inline-flex min-h-11 items-center text-sm font-medium text-note underline underline-offset-4">
+            Xem hạn mức và phí
+          </Link>
         </section>
       </div>
       <section>

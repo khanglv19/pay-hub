@@ -55,10 +55,19 @@ payhub:
   data-key: ${PAYHUB_DATA_KEY}
   access-token-ttl: 15m
   refresh-token-ttl: 7d
+  # Mật khẩu tài khoản "admin" đầu tiên khi không chạy dữ liệu demo.
+  admin-password: ${PAYHUB_ADMIN_PASSWORD:}
   mail-from: no-reply@payhub.local
   transfer:
     min-amount: 1000
     monthly-limit: 100000000
+  step-up:
+    single-amount: 10000000
+    daily-amount: 20000000
+    qr-daily-amount: 100000000
+    new-device-amount: 2000000
+    burst-count: 10
+    burst-window: 5m
   bank-transfer:
     min-amount: 10000
     max-amount: 50000000

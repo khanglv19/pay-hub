@@ -15,7 +15,6 @@ import vn.payhub.ledger.AccountRef.SystemAccount;
 import vn.payhub.ledger.JournalRequest;
 import vn.payhub.ledger.Ledger;
 import vn.payhub.payment.TransactionType;
-import vn.payhub.shared.Money;
 
 /** Chốt tiền theo kết quả của ngân hàng, trong cùng transaction với việc chốt lệnh. */
 @Component
@@ -68,24 +67,18 @@ class BankOrderSettlement {
     }
 
     private static JournalRequest paidOut(Transaction transaction) {
-        JournalRequest.Builder journal = JournalRequest.of(transaction.reference() + "-DONE", "WITHDRAWAL")
-                .debit(SystemAccount.PAYOUT_CLEARING, held(transaction))
-                .credit(SystemAccount.BANK_ESCROW, transaction.amount());
-        if (transaction.fee().isPositive()) {
-            journal.credit(SystemAccount.FEE_REVENUE, transaction.fee());
-        }
-        return journal.build();
+        return JournalRequest.of(transaction.reference() + "-DONE", "WITHDRAWAL")
+                .debit(SystemAccount.PAYOUT_CLEARING, transaction.debited())
+                .credit(SystemAccount.BANK_ESCROW, transaction.amount())
+                .creditIfPositive(SystemAccount.FEE_REVENUE, transaction.fee())
+                .build();
     }
 
     private static JournalRequest returned(Transaction transaction) {
         return JournalRequest.of(transaction.reference() + "-RETURN", "WITHDRAWAL_RETURN")
-                .debit(SystemAccount.PAYOUT_CLEARING, held(transaction))
-                .credit(AccountRef.wallet(transaction.userId()), held(transaction))
+                .debit(SystemAccount.PAYOUT_CLEARING, transaction.debited())
+                .credit(AccountRef.wallet(transaction.userId()), transaction.debited())
                 .build();
-    }
-
-    private static Money held(Transaction transaction) {
-        return transaction.amount().plus(transaction.fee());
     }
 
     private static String describe(String reason) {

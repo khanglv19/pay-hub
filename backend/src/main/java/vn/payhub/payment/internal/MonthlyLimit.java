@@ -2,6 +2,7 @@ package vn.payhub.payment.internal;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.YearMonth;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -14,7 +15,7 @@ import vn.payhub.shared.Money;
 import vn.payhub.shared.PayHubProperties;
 import vn.payhub.shared.VietnamTime;
 
-/** Tổng tiền chuyển đi trong tháng. Rút về tài khoản của chính mình không tính, theo Thông tư 40/2024. */
+/** Tổng tiền chuyển và thanh toán trong tháng. Rút về tài khoản của chính mình không tính, theo Thông tư 40/2024. */
 @Component
 class MonthlyLimit {
 
@@ -44,6 +45,18 @@ class MonthlyLimit {
         if (newUsed.compareTo(limit()) > 0) {
             throw ApiException.unprocessable("MONTHLY_LIMIT_EXCEEDED", "Bạn đã vượt hạn mức giao dịch trong tháng.");
         }
+        save(userId, newUsed);
+    }
+
+    /** Hoàn tiền trong cùng tháng thì trả lại phần hạn mức đã dùng. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void giveBack(long userId, Money amount, Instant paidAt) {
+        if (YearMonth.from(paidAt.atZone(VietnamTime.ZONE)).toString().equals(period())) {
+            save(userId, used(userId).minus(amount));
+        }
+    }
+
+    private void save(long userId, Money newUsed) {
         jdbc.sql("""
                 MERGE INTO pm_limit_usages u
                 USING (SELECT :userId AS user_id, :period AS period FROM dual) s

@@ -173,6 +173,11 @@ class ReconciliationService implements Reconciliation {
     }
 
     @Override
+    public int openMismatches() {
+        return store.openMismatches();
+    }
+
+    @Override
     public void resolve(long mismatchId, String resolution) {
         if (!store.resolve(mismatchId, resolution)) {
             throw ApiException.conflict("MISMATCH_CLOSED", "Sai lệch này đã được xử lý.");

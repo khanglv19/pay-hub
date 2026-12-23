@@ -8,8 +8,7 @@ Ví điện tử mini viết bằng Java Spring Boot, Oracle và Next.js. Phần
 
 - Giai đoạn 1: mở ví, xác minh email, eKYC giả lập, mã PIN, chuyển tiền bằng số điện thoại, hạn mức tháng, lịch sử, mail báo biến động số dư.
 - Giai đoạn 2: liên kết ngân hàng, nạp, rút, webhook có chữ ký, hỏi lại khi ngân hàng không trả lời, đối soát sao kê mỗi ngày, quên mật khẩu. Ngân hàng là một ứng dụng giả lập riêng, có thể cố ý gây lỗi.
-
-**Chưa có:** QR, hoàn tiền, trang quản trị (giai đoạn 3).
+- Giai đoạn 3: cửa hàng nhận tiền bằng QR tĩnh và QR động, phí người bán, hoàn tiền, xác thực thêm bằng OTP và khuôn mặt giả lập cho giao dịch rủi ro, khiếu nại, và trang vận hành cho nhân viên.
 
 ## Chạy thử
 
@@ -27,6 +26,7 @@ Lần đầu phải tải image Oracle khoảng 1,3 GB nên sẽ lâu.
 | Địa chỉ | Là gì |
 | --- | --- |
 | http://localhost:3100 | Ví |
+| http://localhost:3100/admin | Trang vận hành cho nhân viên |
 | http://localhost:8025 | Hộp thư giả, xem mã xác minh và tin nhắn ngân hàng ở đây |
 | http://localhost:8090 | Ngân hàng giả lập: mở tài khoản, chỉnh lỗi, xem sao kê |
 | http://localhost:8080/swagger-ui.html | Tài liệu API |
@@ -39,11 +39,28 @@ Ba ví mẫu, mỗi ví có 5.000.000đ và đã liên kết một tài khoản 
 | 0901000002 | Trần Thị Bình |
 | 0901000003 | Lê Minh Chi |
 
+Bốn nhân viên mẫu cho trang vận hành, cùng mật khẩu `Demo@12345`:
+
+| Tên đăng nhập | Vai trò | Làm được gì |
+| --- | --- | --- |
+| hotro | Hỗ trợ | Tra cứu, trả lời khiếu nại, khóa ví, lập phiếu điều chỉnh |
+| ketoan1, ketoan2 | Kế toán | Thêm đối soát và duyệt phiếu do người khác lập |
+| admin | Quản trị | Biểu phí, nhân viên, nhật ký. Không duyệt được tiền |
+
+Chạy không có dữ liệu demo (`PAYHUB_PROFILE=prod`) thì đặt `PAYHUB_ADMIN_PASSWORD` trong `deploy/.env` để có tài khoản `admin` đầu tiên.
+
 Khi mở ví mới, số giấy tờ là 12 chữ số bất kỳ (**đừng dùng số thật**). Số kết thúc bằng `000` sẽ bị từ chối để thử trường hợp eKYC không khớp.
 
 Cổng 3100 đang bận thì thêm dòng `PAYHUB_WEB_PORT=3200` (hoặc cổng khác) vào `deploy/.env` rồi chạy lại lệnh trên.
 
 Tắt: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env down`. Thêm `-v` nếu muốn xóa luôn dữ liệu.
+
+## Thử QR và xác thực thêm
+
+1. Đăng nhập Bình, bấm "Cửa hàng", tạo mã cho một đơn rồi chụp màn hình mã QR.
+2. Mở cửa sổ ẩn danh, đăng nhập An, bấm "Quét QR" rồi chọn ảnh vừa chụp (hoặc gõ mã ghi dưới hình). Trả xong thì màn hình của Bình tự đổi.
+3. Bình mở giao dịch đó để hoàn tiền.
+4. An chuyển 2.000.000đ: vì là thiết bị mới nên phải nhập mã trong hộp thư và quét khuôn mặt giả lập.
 
 ## Thử ngân hàng gặp lỗi
 
@@ -67,12 +84,15 @@ Script bật lỗi ngẫu nhiên, gửi 30 lệnh nạp và rút, rồi so từn
 - Mất kết nối với ngân hàng không bị coi là thất bại: PayHub hỏi lại bằng mã giao dịch cũ, chỉ gửi lại khi ngân hàng chắc chắn chưa nhận.
 - Webhook, hỏi lại và đối soát cùng chốt lệnh ở một chỗ có khóa dòng, nên đến bao nhiêu lần cũng chỉ tính một lần.
 
-Các điều này được kiểm tra trong `TransferTest`, `BankTransferTest` và `LedgerPermissionsTest`, chạy trên Oracle thật.
+- Mã QR động bị khóa dòng khi trả, nên nhiều người cùng quét thì chỉ một người trả được.
+- Điều chỉnh số dư cần hai người: người lập không tự duyệt được, Oracle cũng có ràng buộc chặn. Mọi thao tác của nhân viên nằm trong nhật ký chỉ ghi thêm.
+
+Các điều này được kiểm tra trong `TransferTest`, `BankTransferTest`, `MerchantTest`, `BackofficeTest` và `LedgerPermissionsTest`, chạy trên Oracle thật.
 
 ## Cấu trúc
 
 ```
-backend/         Spring Boot, chia module: identity, ledger, bankgateway, payment, reconciliation, notification, demo, shared
+backend/         Spring Boot, chia module: identity, ledger, bankgateway, payment, reconciliation, backoffice, notification, demo, shared
 bank-simulator/  Ngân hàng giả lập, ứng dụng Spring Boot riêng, chỉ nói chuyện với PayHub qua HTTP
 web/             Next.js, giữ token trong cookie httpOnly và gọi backend từ phía máy chủ
 tools/           Script thử ngân hàng lỗi ngẫu nhiên
@@ -84,6 +104,7 @@ deploy/          docker-compose và script tạo user Oracle
 ```powershell
 cd backend; mvn test       # cần Docker, test tự bật Oracle riêng
 cd web; npm install; npm run dev
+cd web; npx playwright install chromium; npm run e2e   # kịch bản trên trình duyệt, cần cả hệ thống đang chạy
 ```
 
 Mở repo bằng Claude Code thì các skill trong `.claude/skills` được nạp sẵn.

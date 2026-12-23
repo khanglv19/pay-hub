@@ -24,7 +24,9 @@ class LedgerPermissionsTest {
             "DELETE FROM lg_entries",
             "UPDATE lg_journals SET kind = 'X'",
             "DELETE FROM lg_journals",
-            "DELETE FROM lg_accounts" })
+            "DELETE FROM lg_accounts",
+            "UPDATE bo_audit_logs SET detail = NULL",
+            "DELETE FROM bo_audit_logs" })
     void applicationUserCannotRewriteTheLedger(String sql) {
         wallets.create(1_000);
 

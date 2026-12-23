@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import vn.payhub.payment.PaymentOperations;
 import vn.payhub.shared.CurrentUserId;
 import vn.payhub.shared.Money;
 
@@ -42,8 +43,8 @@ class PaymentController {
             @Pattern(regexp = "\\d{6}", message = "Mã PIN gồm 6 chữ số.") String pin) {
     }
 
-    private static final String KEY = "[A-Za-z0-9-]{8,100}";
-    private static final String KEY_MESSAGE = "Idempotency-Key không hợp lệ.";
+    static final String KEY = "[A-Za-z0-9-]{8,100}";
+    static final String KEY_MESSAGE = "Idempotency-Key không hợp lệ.";
 
     private final TransferService transfers;
     private final BankTransferService bankTransfers;
@@ -72,9 +73,11 @@ class PaymentController {
     @ResponseStatus(HttpStatus.CREATED)
     TransactionView transfer(@CurrentUserId Long userId,
             @RequestHeader("Idempotency-Key") @Pattern(regexp = KEY, message = KEY_MESSAGE) String idempotencyKey,
+            @RequestHeader(name = "X-Step-Up", required = false) String stepUpId,
+            @RequestHeader(name = "X-Device-Id", required = false) String deviceId,
             @Valid @RequestBody TransferRequest request) {
         return transfers.transfer(new TransferService.Command(userId, request.receiverPhone(), request.amount(),
-                request.note(), request.pin(), idempotencyKey));
+                request.note(), request.pin(), idempotencyKey, new Proof(stepUpId, deviceId)));
     }
 
     /** 202: tiền chưa vào ví, chờ ngân hàng. */
@@ -84,20 +87,29 @@ class PaymentController {
             @RequestHeader("Idempotency-Key") @Pattern(regexp = KEY, message = KEY_MESSAGE) String idempotencyKey,
             @Valid @RequestBody BankTransferRequest request) {
         return bankTransfers.topUp(
-                new BankTransferService.Command(userId, request.amount(), request.pin(), idempotencyKey));
+                new BankTransferService.Command(userId, request.amount(), request.pin(), idempotencyKey,
+                        new Proof(null, null)));
     }
 
     @PostMapping("/withdrawals")
     @ResponseStatus(HttpStatus.ACCEPTED)
     TransactionView withdraw(@CurrentUserId Long userId,
             @RequestHeader("Idempotency-Key") @Pattern(regexp = KEY, message = KEY_MESSAGE) String idempotencyKey,
+            @RequestHeader(name = "X-Step-Up", required = false) String stepUpId,
+            @RequestHeader(name = "X-Device-Id", required = false) String deviceId,
             @Valid @RequestBody BankTransferRequest request) {
         return bankTransfers.withdraw(
-                new BankTransferService.Command(userId, request.amount(), request.pin(), idempotencyKey));
+                new BankTransferService.Command(userId, request.amount(), request.pin(), idempotencyKey,
+                        new Proof(stepUpId, deviceId)));
+    }
+
+    @GetMapping("/limits")
+    PaymentQueries.LimitsView limits(@CurrentUserId Long userId) {
+        return queries.limits(userId);
     }
 
     @GetMapping("/fees")
-    List<FeeRules.FeeRule> fees() {
+    List<PaymentOperations.FeeRule> fees() {
         return fees.all();
     }
 

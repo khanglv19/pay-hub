@@ -17,7 +17,7 @@ import jakarta.persistence.Table;
 class Otp {
 
     enum Purpose {
-        VERIFY_EMAIL, RESET_PIN, RESET_PASSWORD
+        VERIFY_EMAIL, RESET_PIN, RESET_PASSWORD, STEP_UP
     }
 
     static final Duration TTL = Duration.ofMinutes(5);
@@ -49,7 +49,7 @@ class Otp {
     }
 
     boolean canResend(Instant now) {
-        return !now.isBefore(createdAt.plus(RESEND_AFTER));
+        return consumedAt != null || !now.isBefore(createdAt.plus(RESEND_AFTER));
     }
 
     boolean usable(Instant now) {

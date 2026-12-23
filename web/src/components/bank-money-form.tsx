@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { moveBankMoney, newIdempotencyKey } from "@/lib/actions";
@@ -8,8 +7,8 @@ import { formatMoney } from "@/lib/format";
 import type { LinkedAccount } from "@/lib/types";
 
 import { AmountField } from "./amount-field";
-import { PinInput } from "./pin-input";
-import { Button, ErrorText, TextButton } from "./ui";
+import { ConfirmWithPin } from "./confirm-with-pin";
+import { Button, ErrorText } from "./ui";
 
 const TEXT = {
   topups: { title: "Nạp tiền", confirm: "Xác nhận nạp tiền", pin: "Nhập mã PIN để nạp", from: "Từ" },
@@ -33,30 +32,20 @@ export function BankMoneyForm({
 }) {
   const [amount, setAmount] = useState(0);
   const [idempotencyKey, setIdempotencyKey] = useState<string>();
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState<{ code?: string; message: string }>();
+  const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const text = TEXT[kind];
   const fee = fixedFee + Math.floor((amount * rateBps) / 10_000);
 
   const toConfirm = () => {
     if (amount < MIN || amount > MAX) {
-      setError({ message: `Mỗi lần từ ${formatMoney(MIN)} đến ${formatMoney(MAX)}.` });
+      setError(`Mỗi lần từ ${formatMoney(MIN)} đến ${formatMoney(MAX)}.`);
     } else if (kind === "withdrawals" && amount + fee > balance) {
-      setError({ message: `Cần ${formatMoney(amount + fee)} gồm cả phí, ví chỉ còn ${formatMoney(balance)}.` });
+      setError(`Cần ${formatMoney(amount + fee)} gồm cả phí, ví chỉ còn ${formatMoney(balance)}.`);
     } else {
       setError(undefined);
       startTransition(async () => setIdempotencyKey(await newIdempotencyKey()));
     }
-  };
-
-  const confirm = (value: string) => {
-    if (!idempotencyKey) return;
-    startTransition(async () => {
-      const failure = await moveBankMoney({ kind, amount, pin: value, idempotencyKey });
-      setPin("");
-      setError(failure);
-    });
   };
 
   if (idempotencyKey) {
@@ -78,26 +67,14 @@ export function BankMoneyForm({
             </>
           )}
         </dl>
-        <PinInput label={text.pin} value={pin} onChange={setPin} onComplete={confirm} busy={pending} autoFocus />
-        <div className="mt-4 space-y-3">
-          {pending && <p role="status">Đang gửi yêu cầu…</p>}
-          <ErrorText>{pending ? undefined : error?.message}</ErrorText>
-          {error?.code === "PIN_LOCKED" && (
-            <Link href="/account" className="block font-medium text-note underline underline-offset-4">
-              Đặt lại mã PIN
-            </Link>
-          )}
-          <TextButton
-            disabled={pending}
-            onClick={() => {
-              setIdempotencyKey(undefined);
-              setError(undefined);
-              setPin("");
-            }}
-          >
-            Sửa số tiền
-          </TextButton>
-        </div>
+        <ConfirmWithPin
+          label={text.pin}
+          busyText="Đang gửi yêu cầu…"
+          backLabel="Sửa số tiền"
+          stepUp={kind === "withdrawals" ? { type: "WITHDRAWAL", target: "", amount } : undefined}
+          submit={(pin, stepUpId) => moveBankMoney({ kind, amount, pin, idempotencyKey, stepUpId })}
+          onBack={() => setIdempotencyKey(undefined)}
+        />
       </>
     );
   }
@@ -116,7 +93,7 @@ export function BankMoneyForm({
         }}
       >
         <AmountField value={amount} onChange={setAmount} hint={`Số dư ví: ${formatMoney(balance)}`} />
-        <ErrorText>{error?.message}</ErrorText>
+        <ErrorText>{error}</ErrorText>
         <Button disabled={pending}>Tiếp tục</Button>
       </form>
     </>

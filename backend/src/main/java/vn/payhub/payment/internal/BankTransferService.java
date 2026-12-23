@@ -24,7 +24,7 @@ import vn.payhub.shared.PayHubProperties;
 @Service
 class BankTransferService {
 
-    record Command(long userId, Money amount, String pin, String idempotencyKey) {
+    record Command(long userId, Money amount, String pin, String idempotencyKey, Proof proof) {
     }
 
     private final PinVerifier pins;
@@ -34,11 +34,12 @@ class BankTransferService {
     private final TransactionRepository transactions;
     private final OnceOnly onceOnly;
     private final FeeRules fees;
+    private final StepUpPolicy stepUp;
     private final PayHubProperties properties;
     private final Clock clock;
 
     BankTransferService(PinVerifier pins, UserDirectory users, Ledger ledger, BankGateway bank,
-            TransactionRepository transactions, OnceOnly onceOnly, FeeRules fees, PayHubProperties properties,
+            TransactionRepository transactions, OnceOnly onceOnly, FeeRules fees, StepUpPolicy stepUp, PayHubProperties properties,
             Clock clock) {
         this.pins = pins;
         this.users = users;
@@ -47,6 +48,7 @@ class BankTransferService {
         this.transactions = transactions;
         this.onceOnly = onceOnly;
         this.fees = fees;
+        this.stepUp = stepUp;
         this.properties = properties;
         this.clock = clock;
     }
@@ -71,15 +73,16 @@ class BankTransferService {
         return onceOnly.run(command.userId(), command.idempotencyKey(), "WITHDRAWAL|" + command.amount(), reference -> {
             UserInfo user = checkedUser(command);
             LinkedAccount account = linkedAccount(user);
-            Money fee = fees.feeFor(TransactionType.WITHDRAWAL, command.amount());
-            Money total = command.amount().plus(fee);
+            Transaction transaction = Transaction.withdrawal(reference, user, account, command.amount(),
+                    fees.feeFor(TransactionType.WITHDRAWAL, command.amount()), clock.instant());
             ledger.lockWallets(List.of(user.id()));
-            Transaction saved = transactions.save(Transaction.withdrawal(reference, user, account, command.amount(), fee,
-                    clock.instant()));
             ledger.post(JournalRequest.of(reference, "WITHDRAWAL_HOLD")
-                    .debit(AccountRef.wallet(user.id()), total)
-                    .credit(SystemAccount.PAYOUT_CLEARING, total)
+                    .debit(AccountRef.wallet(user.id()), transaction.debited())
+                    .credit(SystemAccount.PAYOUT_CLEARING, transaction.debited())
                     .build());
+            transaction.strongAuth(stepUp.check(user.id(), TransactionType.WITHDRAWAL, "", command.amount(),
+                    command.proof()));
+            Transaction saved = transactions.save(transaction);
             bank.submit(new BankOrder(reference, BankOrder.Kind.WITHDRAWAL, user.id(), command.amount()));
             return saved;
         });

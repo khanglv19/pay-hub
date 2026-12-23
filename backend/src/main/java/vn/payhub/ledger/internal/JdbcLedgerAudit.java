@@ -5,8 +5,13 @@ import java.sql.Date;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -45,10 +50,41 @@ class JdbcLedgerAudit implements LedgerAudit {
                   FROM lg_entries GROUP BY account_id) e ON e.account_id = a.id
                 WHERE a.account_type = 'USER_WALLET' AND a.balance <> NVL(e.total, 0)""")
                 .query(Integer.class).single();
-        Money walletTotal = new Money(jdbc.sql("""
+        return new Health(unbalanced, drifted, walletTotal());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Money walletTotal() {
+        return new Money(jdbc.sql("""
                 SELECT NVL(SUM(balance), 0) FROM lg_accounts WHERE account_type = 'USER_WALLET'""")
                 .query(BigDecimal.class).single());
-        return new Health(unbalanced, drifted, walletTotal);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<JournalView> journalsOf(String transactionReference) {
+        record Row(String reference, String kind, Instant postedAt, EntryView entry) {
+        }
+        List<Row> rows = jdbc.sql("""
+                SELECT j.reference, j.kind, j.posted_at, a.code, e.side, e.amount, e.balance_after
+                FROM lg_journals j
+                JOIN lg_entries e ON e.journal_id = j.id
+                JOIN lg_accounts a ON a.id = e.account_id
+                WHERE j.reference IN (:reference, :reference || '-DONE', :reference || '-RETURN')
+                ORDER BY j.id, e.id""")
+                .param("reference", transactionReference)
+                .query((rs, row) -> new Row(rs.getString("reference"), rs.getString("kind"),
+                        rs.getObject("posted_at", OffsetDateTime.class).toInstant(),
+                        new EntryView(rs.getString("code"), rs.getString("side"), new Money(rs.getBigDecimal("amount")),
+                                Optional.ofNullable(rs.getBigDecimal("balance_after")).map(Money::new).orElse(null))))
+                .list();
+        Map<String, List<Row>> byJournal = rows.stream()
+                .collect(Collectors.groupingBy(Row::reference, LinkedHashMap::new, Collectors.toList()));
+        return byJournal.values().stream()
+                .map(journal -> new JournalView(journal.getFirst().reference(), journal.getFirst().kind(),
+                        journal.getFirst().postedAt(), journal.stream().map(Row::entry).toList()))
+                .toList();
     }
 
     @Override

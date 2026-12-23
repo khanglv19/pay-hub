@@ -70,6 +70,15 @@ public record JournalRequest(String reference, String kind, List<Line> lines) {
             return this;
         }
 
+        /** Dòng phí: miễn phí thì không ghi. */
+        public Builder creditIfPositive(AccountRef account, Money amount) {
+            return amount.isPositive() ? credit(account, amount) : this;
+        }
+
+        public Builder debitIfPositive(AccountRef account, Money amount) {
+            return amount.isPositive() ? debit(account, amount) : this;
+        }
+
         public JournalRequest build() {
             return new JournalRequest(reference, kind, lines);
         }

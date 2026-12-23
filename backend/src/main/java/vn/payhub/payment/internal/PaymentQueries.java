@@ -15,6 +15,7 @@ import vn.payhub.identity.UserInfo;
 import vn.payhub.ledger.Ledger;
 import vn.payhub.shared.ApiException;
 import vn.payhub.shared.Money;
+import vn.payhub.shared.PayHubProperties;
 import vn.payhub.shared.PhoneNumber;
 import vn.payhub.shared.RateLimiter;
 
@@ -22,7 +23,12 @@ import vn.payhub.shared.RateLimiter;
 @Transactional(readOnly = true)
 class PaymentQueries {
 
-    record WalletView(Money balance, Money monthlyUsed, Money monthlyLimit) {
+    record WalletView(Money balance, Money monthlyUsed, Money monthlyLimit, boolean locked) {
+    }
+
+    /** @param movedToday tổng chuyển và rút hôm nay, tính từ lần xác thực tăng cường gần nhất */
+    record LimitsView(Money monthlyUsed, Money monthlyLimit, Money movedToday, long stepUpSingle, long stepUpDaily,
+            long stepUpNewDevice, long transferMin, long bankMin, long bankMax) {
     }
 
     record RecipientView(String phone, String maskedName) {
@@ -37,18 +43,30 @@ class PaymentQueries {
     private final UserDirectory users;
     private final TransactionRepository transactions;
     private final RateLimiter rateLimiter;
+    private final StepUpPolicy stepUp;
+    private final PayHubProperties properties;
 
     PaymentQueries(Ledger ledger, MonthlyLimit monthlyLimit, UserDirectory users, TransactionRepository transactions,
-            RateLimiter rateLimiter) {
+            RateLimiter rateLimiter, StepUpPolicy stepUp, PayHubProperties properties) {
         this.ledger = ledger;
         this.monthlyLimit = monthlyLimit;
         this.users = users;
         this.transactions = transactions;
         this.rateLimiter = rateLimiter;
+        this.stepUp = stepUp;
+        this.properties = properties;
     }
 
     public WalletView wallet(long userId) {
-        return new WalletView(ledger.walletBalance(userId), monthlyLimit.used(userId), monthlyLimit.limit());
+        return new WalletView(ledger.walletBalance(userId), monthlyLimit.used(userId), monthlyLimit.limit(),
+                ledger.isWalletLocked(userId));
+    }
+
+    public LimitsView limits(long userId) {
+        PayHubProperties.StepUp rules = properties.stepUp();
+        return new LimitsView(monthlyLimit.used(userId), monthlyLimit.limit(), stepUp.movedToday(userId),
+                rules.singleAmount(), rules.dailyAmount(), rules.newDeviceAmount(), properties.transfer().minAmount(),
+                properties.bankTransfer().minAmount(), properties.bankTransfer().maxAmount());
     }
 
     /** Tên bị che bớt và số lần tra bị giới hạn, để không ai quét được danh bạ khách hàng. */

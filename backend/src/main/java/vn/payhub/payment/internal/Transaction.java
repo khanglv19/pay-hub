@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 
 import vn.payhub.bankgateway.LinkedAccount;
 import vn.payhub.identity.UserInfo;
+import vn.payhub.payment.PaymentOperations.TransactionRecord;
 import vn.payhub.payment.TransactionFailed;
 import vn.payhub.payment.TransactionSucceeded;
 import vn.payhub.payment.TransactionType;
@@ -27,6 +28,8 @@ class Transaction {
     enum Status {
         PROCESSING, SUCCEEDED, FAILED, NEEDS_REVIEW
     }
+
+    private static final String PAYHUB = "PayHub";
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "pm_transactions_seq")
@@ -49,6 +52,11 @@ class Transaction {
     private Money fee;
     private String note;
     private String failureReason;
+    /** Lần hoàn tiền thì trỏ về lần thanh toán. */
+    private String originalRef;
+    /** Lần thanh toán đã hoàn thì trỏ tới lần hoàn. */
+    private String refundedRef;
+    private boolean strongAuth;
     private Instant createdAt;
     private Instant completedAt;
 
@@ -77,6 +85,44 @@ class Transaction {
         transaction.receiverAccount = receiver.phone();
         transaction.note = note;
         transaction.completedAt = now;
+        return transaction;
+    }
+
+    static Transaction qrPayment(String reference, UserInfo payer, UserInfo merchant, String shopName, Money amount,
+            Money fee, String note, Instant now) {
+        Transaction transaction = transfer(reference, payer, merchant, amount, fee, note, now);
+        transaction.type = TransactionType.QR_PAYMENT;
+        transaction.receiverName = shopName;
+        return transaction;
+    }
+
+    /** Ngược chiều với lần thanh toán. Phí cửa hàng đã trả được PayHub trả lại. */
+    static Transaction refund(String reference, Transaction payment, Instant now) {
+        Transaction transaction = new Transaction(reference, TransactionType.REFUND, payment.amount, payment.fee, now);
+        transaction.senderId = payment.receiverId;
+        transaction.senderName = payment.receiverName;
+        transaction.senderAccount = payment.receiverAccount;
+        transaction.receiverId = payment.senderId;
+        transaction.receiverName = payment.senderName;
+        transaction.receiverAccount = payment.senderAccount;
+        transaction.originalRef = payment.reference;
+        transaction.note = payment.note;
+        transaction.succeed(now);
+        payment.refundedRef = reference;
+        return transaction;
+    }
+
+    static Transaction adjustment(String reference, UserInfo user, boolean credit, Money amount, String reason,
+            Instant now) {
+        Transaction transaction = new Transaction(reference, TransactionType.ADJUSTMENT, amount, Money.ZERO, now);
+        transaction.senderId = credit ? null : user.id();
+        transaction.senderName = credit ? PAYHUB : user.fullName();
+        transaction.senderAccount = credit ? PAYHUB : user.phone();
+        transaction.receiverId = credit ? user.id() : null;
+        transaction.receiverName = credit ? user.fullName() : PAYHUB;
+        transaction.receiverAccount = credit ? user.phone() : PAYHUB;
+        transaction.note = reason;
+        transaction.succeed(now);
         return transaction;
     }
 
@@ -121,8 +167,29 @@ class Transaction {
     }
 
     TransactionSucceeded toEvent() {
-        return new TransactionSucceeded(reference, type, senderId, senderName, receiverId, receiverName, amount, fee,
-                note, completedAt);
+        return new TransactionSucceeded(reference, type, senderId, senderName, receiverId, receiverName, debited(),
+                credited(), note, completedAt);
+    }
+
+    Money debited() {
+        return switch (type) {
+            case TRANSFER, WITHDRAWAL -> amount.plus(fee);
+            case REFUND -> amount.minus(fee);
+            case TOP_UP, QR_PAYMENT, ADJUSTMENT -> amount;
+        };
+    }
+
+    Money credited() {
+        return type == TransactionType.QR_PAYMENT ? amount.minus(fee) : amount;
+    }
+
+    boolean refundableBy(long userId) {
+        return type == TransactionType.QR_PAYMENT && status == Status.SUCCEEDED && refundedRef == null
+                && receiverId == userId;
+    }
+
+    void strongAuth(boolean used) {
+        strongAuth = used;
     }
 
     TransactionFailed toFailedEvent() {
@@ -138,7 +205,31 @@ class Transaction {
         boolean outgoing = senderId != null && senderId == userId;
         return new TransactionView(reference, type, status, outgoing ? "OUT" : "IN",
                 outgoing ? receiverName : senderName, outgoing ? receiverAccount : senderAccount,
-                amount, outgoing ? fee : Money.ZERO, note, failureReason, createdAt);
+                amount, showsFee(outgoing) ? fee : Money.ZERO, note, failureReason, originalRef, refundedRef,
+                refundableBy(userId), createdAt);
+    }
+
+    /** Chỉ bên chịu phí (hoặc được trả lại phí) mới thấy phí. */
+    private boolean showsFee(boolean outgoing) {
+        return type == TransactionType.QR_PAYMENT ? !outgoing : outgoing;
+    }
+
+    TransactionRecord toRecord() {
+        return new TransactionRecord(id, reference, type, status.name(), senderId, senderName, senderAccount,
+                receiverId, receiverName, receiverAccount, amount, fee, note, failureReason, originalRef, refundedRef,
+                createdAt, completedAt);
+    }
+
+    Long senderId() {
+        return senderId;
+    }
+
+    Long receiverId() {
+        return receiverId;
+    }
+
+    Instant createdAt() {
+        return createdAt;
     }
 
     String reference() {

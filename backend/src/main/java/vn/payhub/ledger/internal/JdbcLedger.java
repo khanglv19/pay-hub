@@ -95,6 +95,22 @@ class JdbcLedger implements Ledger {
         wallets.values().forEach(this::saveBalance);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isWalletLocked(long userId) {
+        return "LOCKED".equals(jdbc.sql("SELECT status FROM lg_accounts WHERE owner_user_id = :userId")
+                .param("userId", userId).query(String.class).single());
+    }
+
+    @Override
+    @Transactional
+    public void setWalletLocked(long userId, boolean locked) {
+        jdbc.sql("UPDATE lg_accounts SET status = :status WHERE owner_user_id = :userId")
+                .param("status", locked ? "LOCKED" : "ACTIVE")
+                .param("userId", userId)
+                .update();
+    }
+
     /** Khóa từng dòng một theo id tăng dần: hai người chuyển cho nhau cùng lúc sẽ xếp hàng, không deadlock. */
     private Map<String, Wallet> lock(List<AccountRef> refs) {
         List<String> codes = refs.stream().map(AccountRef::code).distinct().toList();

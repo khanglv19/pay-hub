@@ -38,6 +38,17 @@ export function Field({ label, hint, ...props }: ComponentProps<"input"> & { lab
   );
 }
 
+export function Select({ label, children, ...props }: ComponentProps<"select"> & { label: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium">{label}</span>
+      <select className="h-12 w-full rounded-xl border border-line bg-white px-3 text-base" {...props}>
+        {children}
+      </select>
+    </label>
+  );
+}
+
 export function ErrorText({ children }: { children?: string }) {
   return (
     <p role="alert" className="font-medium text-danger empty:hidden">

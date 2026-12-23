@@ -11,6 +11,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import vn.payhub.backoffice.StaffProvisioning;
+import vn.payhub.backoffice.StaffRole;
 import vn.payhub.bankgateway.BankGateway;
 import vn.payhub.identity.UserDirectory;
 import vn.payhub.identity.UserInfo;
@@ -22,7 +24,7 @@ import vn.payhub.ledger.JournalRequest;
 import vn.payhub.ledger.Ledger;
 import vn.payhub.shared.Money;
 
-/** Ba ví mẫu có sẵn 5.000.000đ và đã liên kết ngân hàng, tiền ghi sổ như một lần nạp từ ngân hàng. */
+/** Bốn nhân viên và ba ví mẫu. Ví có sẵn 5.000.000đ và đã liên kết ngân hàng, tiền ghi sổ như một lần nạp từ ngân hàng. */
 @Component
 @Profile("demo")
 class DemoData implements ApplicationRunner {
@@ -46,17 +48,23 @@ class DemoData implements ApplicationRunner {
     private final UserProvisioning provisioning;
     private final Ledger ledger;
     private final BankGateway bank;
+    private final StaffProvisioning staff;
 
-    DemoData(UserDirectory users, UserProvisioning provisioning, Ledger ledger, BankGateway bank) {
+    DemoData(UserDirectory users, UserProvisioning provisioning, Ledger ledger, BankGateway bank, StaffProvisioning staff) {
         this.users = users;
         this.provisioning = provisioning;
         this.ledger = ledger;
         this.bank = bank;
+        this.staff = staff;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        staff.createIfMissing("admin", "Hoàng Quản Trị", PASSWORD, StaffRole.ADMIN);
+        staff.createIfMissing("ketoan1", "Vũ Kế Toán", PASSWORD, StaffRole.ACCOUNTANT);
+        staff.createIfMissing("ketoan2", "Đặng Kế Toán", PASSWORD, StaffRole.ACCOUNTANT);
+        staff.createIfMissing("hotro", "Bùi Hỗ Trợ", PASSWORD, StaffRole.SUPPORT);
         for (DemoUser demo : USERS) {
             NewUser user = demo.user();
             Optional<UserInfo> existing = users.findActiveByPhone(user.phone());

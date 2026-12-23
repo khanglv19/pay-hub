@@ -32,6 +32,8 @@ class TestEnvironment {
             registry.add("payhub.bank.url", bank::url);
             registry.add("payhub.bank.api-key", () -> "test-bank-key");
             registry.add("payhub.bank.webhook-secret", () -> FakeBank.WEBHOOK_SECRET);
+            // Test bắn hàng chục giao dịch từ một ví.
+            registry.add("payhub.step-up.burst-count", () -> "60");
             registry.add("payhub.bank.poll-interval", () -> "100ms");
         };
     }

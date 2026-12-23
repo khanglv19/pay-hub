@@ -40,5 +40,7 @@ public interface Reconciliation {
     /** Sai lệch chưa xử lý xếp trước. */
     List<Mismatch> mismatches(int limit);
 
+    int openMismatches();
+
     void resolve(long mismatchId, String resolution);
 }

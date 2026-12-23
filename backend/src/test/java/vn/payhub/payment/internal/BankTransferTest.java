@@ -170,7 +170,7 @@ class BankTransferTest {
     void sameKeyCreatesOneOrder() {
         UserInfo user = wallets.create(1_000_000);
         var command = new BankTransferService.Command(user.id(), Money.of(100_000), Wallets.PIN,
-                UUID.randomUUID().toString());
+                UUID.randomUUID().toString(), new Proof(null, null));
         assertThat(service.withdraw(command).reference()).isEqualTo(service.withdraw(command).reference());
         assertThat(balance(user)).isEqualTo(Money.of(900_000 - FEE));
         assertThatThrownBy(() -> service.topUp(command)).hasMessageContaining("đã được dùng");
@@ -286,7 +286,8 @@ class BankTransferTest {
     }
 
     private static BankTransferService.Command command(UserInfo user, long amount) {
-        return new BankTransferService.Command(user.id(), Money.of(amount), Wallets.PIN, UUID.randomUUID().toString());
+        return new BankTransferService.Command(user.id(), Money.of(amount), Wallets.PIN, UUID.randomUUID().toString(),
+                new Proof(null, null));
     }
 
     private void awaitSent(String reference) {

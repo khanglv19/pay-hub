@@ -1,12 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { ACCESS_COOKIE, BACKEND_URL, REFRESH_COOKIE, sessionCookies, type Tokens } from "@/lib/session";
+import { ACCESS_COOKIE, BACKEND_URL, REFRESH_COOKIE, STAFF_COOKIE, sessionCookies, type Tokens } from "@/lib/session";
 
 const PUBLIC_PATHS = ["/login", "/register", "/verify", "/forgot-password"];
 
 /** Đổi access token đã hết hạn trước khi trang chạy, vì Server Component không ghi được cookie. */
 export async function proxy(request: NextRequest) {
-  if (PUBLIC_PATHS.includes(request.nextUrl.pathname) || request.cookies.has(ACCESS_COOKIE)) {
+  const { pathname } = request.nextUrl;
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    const allowed = pathname === "/admin/login" || request.cookies.has(STAFF_COOKIE);
+    return allowed ? NextResponse.next() : NextResponse.redirect(new URL("/admin/login", request.url));
+  }
+  if (PUBLIC_PATHS.includes(pathname) || request.cookies.has(ACCESS_COOKIE)) {
     return NextResponse.next();
   }
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
