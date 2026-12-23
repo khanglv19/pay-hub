@@ -1,0 +1,16 @@
+# Bí mật
+.env
+!.env.example
+
+# Java
+target/
+
+# Web
+node_modules/
+.next/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.claude/settings.local.json
