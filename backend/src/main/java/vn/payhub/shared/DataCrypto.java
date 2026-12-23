@@ -1,4 +1,4 @@
-package vn.payhub.identity.internal;
+package vn.payhub.shared;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -15,11 +15,9 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.stereotype.Component;
 
-import vn.payhub.shared.PayHubProperties;
-
-/** Mã hóa số giấy tờ (AES-256-GCM) và băm có khóa (HMAC-SHA256). Hai việc dùng hai khóa con khác nhau. */
+/** Mã hóa dữ liệu nhạy cảm như số giấy tờ, token ngân hàng (AES-256-GCM) và băm có khóa (HMAC-SHA256). Hai việc dùng hai khóa con khác nhau. */
 @Component
-class DataCrypto {
+public class DataCrypto {
 
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
@@ -38,7 +36,7 @@ class DataCrypto {
         hashKey = new SecretKeySpec(mac(masterKey, "hash"), "HmacSHA256");
     }
 
-    String encrypt(String plain) {
+    public String encrypt(String plain) {
         byte[] iv = new byte[IV_BYTES];
         random.nextBytes(iv);
         try {
@@ -52,11 +50,22 @@ class DataCrypto {
         }
     }
 
-    String hmac(String value) {
+    public String decrypt(String encrypted) {
+        byte[] bytes = Base64.getDecoder().decode(encrypted);
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, encryptionKey, new GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES));
+            return new String(cipher.doFinal(bytes, IV_BYTES, bytes.length - IV_BYTES), StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public String hmac(String value) {
         return HexFormat.of().formatHex(mac(hashKey, value));
     }
 
-    static String sha256(String value) {
+    public static String sha256(String value) {
         try {
             return HexFormat.of().formatHex(
                     MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
@@ -65,7 +74,7 @@ class DataCrypto {
         }
     }
 
-    static boolean sameHash(String a, String b) {
+    public static boolean sameHash(String a, String b) {
         return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }
 

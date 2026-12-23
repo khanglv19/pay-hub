@@ -1,5 +1,7 @@
 package vn.payhub.payment.internal;
 
+import java.util.List;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -34,11 +36,25 @@ class PaymentController {
             @Pattern(regexp = "\\d{6}", message = "Mã PIN gồm 6 chữ số.") String pin) {
     }
 
+    record BankTransferRequest(
+            @NotNull(message = "Vui lòng nhập số tiền.") Money amount,
+            @NotNull(message = "Mã PIN gồm 6 chữ số.")
+            @Pattern(regexp = "\\d{6}", message = "Mã PIN gồm 6 chữ số.") String pin) {
+    }
+
+    private static final String KEY = "[A-Za-z0-9-]{8,100}";
+    private static final String KEY_MESSAGE = "Idempotency-Key không hợp lệ.";
+
     private final TransferService transfers;
+    private final BankTransferService bankTransfers;
+    private final FeeRules fees;
     private final PaymentQueries queries;
 
-    PaymentController(TransferService transfers, PaymentQueries queries) {
+    PaymentController(TransferService transfers, BankTransferService bankTransfers, FeeRules fees,
+            PaymentQueries queries) {
         this.transfers = transfers;
+        this.bankTransfers = bankTransfers;
+        this.fees = fees;
         this.queries = queries;
     }
 
@@ -55,11 +71,34 @@ class PaymentController {
     @PostMapping("/transfers")
     @ResponseStatus(HttpStatus.CREATED)
     TransactionView transfer(@CurrentUserId Long userId,
-            @RequestHeader("Idempotency-Key") @Pattern(regexp = "[A-Za-z0-9-]{8,100}",
-                    message = "Idempotency-Key không hợp lệ.") String idempotencyKey,
+            @RequestHeader("Idempotency-Key") @Pattern(regexp = KEY, message = KEY_MESSAGE) String idempotencyKey,
             @Valid @RequestBody TransferRequest request) {
         return transfers.transfer(new TransferService.Command(userId, request.receiverPhone(), request.amount(),
                 request.note(), request.pin(), idempotencyKey));
+    }
+
+    /** 202: tiền chưa vào ví, chờ ngân hàng. */
+    @PostMapping("/topups")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    TransactionView topUp(@CurrentUserId Long userId,
+            @RequestHeader("Idempotency-Key") @Pattern(regexp = KEY, message = KEY_MESSAGE) String idempotencyKey,
+            @Valid @RequestBody BankTransferRequest request) {
+        return bankTransfers.topUp(
+                new BankTransferService.Command(userId, request.amount(), request.pin(), idempotencyKey));
+    }
+
+    @PostMapping("/withdrawals")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    TransactionView withdraw(@CurrentUserId Long userId,
+            @RequestHeader("Idempotency-Key") @Pattern(regexp = KEY, message = KEY_MESSAGE) String idempotencyKey,
+            @Valid @RequestBody BankTransferRequest request) {
+        return bankTransfers.withdraw(
+                new BankTransferService.Command(userId, request.amount(), request.pin(), idempotencyKey));
+    }
+
+    @GetMapping("/fees")
+    List<FeeRules.FeeRule> fees() {
+        return fees.all();
     }
 
     @GetMapping("/transactions")

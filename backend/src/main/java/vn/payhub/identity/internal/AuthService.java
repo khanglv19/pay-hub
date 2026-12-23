@@ -106,11 +106,43 @@ class AuthService {
         return tokens.startSession(user);
     }
 
+    /** Luôn trả lời như nhau, để không ai dùng chỗ này dò số điện thoại đã đăng ký. */
+    @Transactional
+    public void requestPasswordReset(String rawPhone) {
+        String phone = PhoneNumber.normalize(rawPhone);
+        rateLimiter.check("reset-password:" + phone, 3, RATE_WINDOW);
+        users.lockByPhone(phone).filter(AuthService::canResetPassword).ifPresent(user -> {
+            try {
+                otps.issue(user, Otp.Purpose.RESET_PASSWORD);
+            } catch (ApiException e) {
+                // Mã trước vừa gửi chưa đủ 60 giây: người dùng dùng mã đó.
+            }
+        });
+    }
+
+    @Transactional(noRollbackFor = ApiException.class)
+    public void resetPassword(String rawPhone, String code, String newPassword) {
+        String phone = PhoneNumber.normalize(rawPhone);
+        rateLimiter.check("verify-reset:" + phone, 10, RATE_WINDOW);
+        User user = users.lockByPhone(phone).filter(AuthService::canResetPassword)
+                .orElseThrow(AuthService::otpExpired);
+        otps.verify(user, Otp.Purpose.RESET_PASSWORD, code);
+        user.changePassword(passwords.encode(newPassword));
+        tokens.endAllSessions(user.id());
+    }
+
+    private static boolean canResetPassword(User user) {
+        return user.status() != User.Status.PENDING_EMAIL && user.status() != User.Status.LOCKED;
+    }
+
     private User pendingEmail(String phone) {
         return users.lockByPhone(phone)
                 .filter(user -> user.status() == User.Status.PENDING_EMAIL)
-                .orElseThrow(() -> ApiException.unprocessable("OTP_EXPIRED",
-                        "Mã đã hết hiệu lực, vui lòng yêu cầu mã mới."));
+                .orElseThrow(AuthService::otpExpired);
+    }
+
+    private static ApiException otpExpired() {
+        return ApiException.unprocessable("OTP_EXPIRED", "Mã đã hết hiệu lực, vui lòng yêu cầu mã mới.");
     }
 
     private static ApiException emailTaken() {

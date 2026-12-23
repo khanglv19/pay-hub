@@ -19,14 +19,16 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
 
     // BCrypt chỉ dùng 72 byte đầu của mật khẩu.
+    private static final String PASSWORD = "(?=.*[A-Za-z])(?=.*\\d)[\\x20-\\x7E]{8,72}";
+    private static final String PASSWORD_MESSAGE = "Mật khẩu cần từ 8 đến 72 ký tự không dấu, có cả chữ và số.";
+
     record RegisterRequest(
             @NotBlank(message = "Vui lòng nhập số điện thoại.") String phone,
             @NotBlank(message = "Vui lòng nhập email.") @Email(message = "Email không hợp lệ.")
             @Size(max = 200, message = "Email quá dài.") String email,
             @NotBlank(message = "Vui lòng nhập họ tên.") @Size(max = 100, message = "Họ tên quá dài.") String fullName,
             @NotNull(message = "Vui lòng nhập mật khẩu.")
-            @Pattern(regexp = "(?=.*[A-Za-z])(?=.*\\d)[\\x20-\\x7E]{8,72}",
-                    message = "Mật khẩu cần từ 8 đến 72 ký tự không dấu, có cả chữ và số.") String password) {
+            @Pattern(regexp = PASSWORD, message = PASSWORD_MESSAGE) String password) {
     }
 
     record VerifyEmailRequest(
@@ -40,6 +42,13 @@ class AuthController {
     record LoginRequest(
             @NotBlank(message = "Vui lòng nhập số điện thoại.") String phone,
             @NotBlank(message = "Vui lòng nhập mật khẩu.") @Size(max = 72, message = "Mật khẩu quá dài.") String password) {
+    }
+
+    record ResetPasswordRequest(
+            @NotBlank(message = "Vui lòng nhập số điện thoại.") String phone,
+            @NotNull(message = "Vui lòng nhập mã.") @Pattern(regexp = "\\d{6}", message = "Mã gồm 6 chữ số.") String code,
+            @NotNull(message = "Vui lòng nhập mật khẩu.")
+            @Pattern(regexp = PASSWORD, message = PASSWORD_MESSAGE) String newPassword) {
     }
 
     record RefreshRequest(@NotBlank(message = "Thiếu refresh token.") String refreshToken) {
@@ -73,6 +82,18 @@ class AuthController {
     @PostMapping("/login")
     TokenService.Tokens login(@Valid @RequestBody LoginRequest request) {
         return auth.login(request.phone(), request.password());
+    }
+
+    @PostMapping("/password/reset-otp")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void requestPasswordReset(@Valid @RequestBody PhoneRequest request) {
+        auth.requestPasswordReset(request.phone());
+    }
+
+    @PostMapping("/password/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        auth.resetPassword(request.phone(), request.code(), request.newPassword());
     }
 
     @PostMapping("/refresh")

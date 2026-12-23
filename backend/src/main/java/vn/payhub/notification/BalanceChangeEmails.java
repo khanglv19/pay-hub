@@ -1,17 +1,16 @@
 package vn.payhub.notification;
 
-import java.text.NumberFormat;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
 import vn.payhub.identity.UserDirectory;
+import vn.payhub.payment.TransactionFailed;
 import vn.payhub.payment.TransactionSucceeded;
+import vn.payhub.payment.TransactionType;
 import vn.payhub.shared.EmailSender;
-import vn.payhub.shared.Money;
+import vn.payhub.shared.VietnamTime;
 
 /**
  * Chạy bất đồng bộ sau khi giao dịch commit. Mail lỗi thì sự kiện còn nằm trong EVENT_PUBLICATION và được gửi lại
@@ -20,9 +19,8 @@ import vn.payhub.shared.Money;
 @Component
 class BalanceChangeEmails {
 
-    private static final Locale VIETNAMESE = Locale.forLanguageTag("vi-VN");
     private static final DateTimeFormatter TIME =
-            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(VietnamTime.ZONE);
 
     private final UserDirectory users;
     private final EmailSender emailSender;
@@ -34,13 +32,35 @@ class BalanceChangeEmails {
 
     @ApplicationModuleListener
     void notifySender(TransactionSucceeded event) {
-        send(event.senderId(), "-" + format(event.amount().plus(event.fee())),
-                "Chuyển tiền đến " + event.receiverName(), event);
+        if (event.senderId() == null) {
+            return;
+        }
+        String description = event.type() == TransactionType.WITHDRAWAL ? "Rút tiền về " : "Chuyển tiền đến ";
+        send(event.senderId(), "-" + event.amount().plus(event.fee()).display(), description + event.receiverName(), event);
     }
 
     @ApplicationModuleListener
     void notifyReceiver(TransactionSucceeded event) {
-        send(event.receiverId(), "+" + format(event.amount()), "Nhận tiền từ " + event.senderName(), event);
+        if (event.receiverId() == null) {
+            return;
+        }
+        String description = event.type() == TransactionType.TOP_UP ? "Nạp tiền từ " : "Nhận tiền từ ";
+        send(event.receiverId(), "+" + event.amount().display(), description + event.senderName(), event);
+    }
+
+    @ApplicationModuleListener
+    void notifyFailure(TransactionFailed event) {
+        boolean withdrawal = event.type() == TransactionType.WITHDRAWAL;
+        String what = withdrawal ? "Rút tiền không thành công" : "Nạp tiền không thành công";
+        emailSender.send(users.get(event.userId()).email(), "PayHub: " + what, """
+                %s: %s
+                %s
+                Số tiền: %s
+                Thời gian: %s
+                Mã giao dịch: %s
+                """.formatted(what, event.reason(),
+                withdrawal ? "Toàn bộ tiền và phí đã được trả lại ví." : "Ví của bạn không thay đổi.",
+                event.amount().display(), TIME.format(event.completedAt()), event.reference()));
     }
 
     private void send(long userId, String change, String description, TransactionSucceeded event) {
@@ -52,9 +72,5 @@ class BalanceChangeEmails {
                 Mã giao dịch: %s
                 """.formatted(description, change, event.note() == null ? "(không có)" : event.note(),
                 TIME.format(event.completedAt()), event.reference()));
-    }
-
-    private static String format(Money money) {
-        return NumberFormat.getIntegerInstance(VIETNAMESE).format(money.value()) + "đ";
     }
 }

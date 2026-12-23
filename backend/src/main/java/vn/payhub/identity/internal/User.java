@@ -19,7 +19,7 @@ import vn.payhub.identity.UserInfo;
 class User {
 
     enum Status {
-        PENDING_EMAIL, PENDING_KYC, PENDING_PIN, ACTIVE, LOCKED
+        PENDING_EMAIL, PENDING_KYC, PENDING_PIN, PENDING_LINK, ACTIVE, LOCKED
     }
 
     static final int MAX_FAILED_LOGINS = 5;
@@ -70,8 +70,13 @@ class User {
         status = Status.PENDING_PIN;
     }
 
-    void activate() {
+    void pinCreated() {
         requireStatus(Status.PENDING_PIN);
+        status = Status.PENDING_LINK;
+    }
+
+    void activate() {
+        requireStatus(Status.PENDING_LINK);
         status = Status.ACTIVE;
     }
 
@@ -87,6 +92,11 @@ class User {
         }
     }
 
+    void changePassword(String newHash) {
+        passwordHash = newHash;
+        loginSucceeded();
+    }
+
     void loginSucceeded() {
         failedLogins = 0;
         loginLockedUntil = null;
@@ -99,7 +109,7 @@ class User {
     }
 
     UserInfo toInfo() {
-        return new UserInfo(id, phone, email, fullName, status == Status.ACTIVE);
+        return new UserInfo(id, phone, email, fullName, status == Status.ACTIVE, status == Status.PENDING_LINK);
     }
 
     Long id() {

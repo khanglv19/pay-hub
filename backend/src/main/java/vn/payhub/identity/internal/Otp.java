@@ -17,7 +17,7 @@ import jakarta.persistence.Table;
 class Otp {
 
     enum Purpose {
-        VERIFY_EMAIL, RESET_PIN
+        VERIFY_EMAIL, RESET_PIN, RESET_PASSWORD
     }
 
     static final Duration TTL = Duration.ofMinutes(5);

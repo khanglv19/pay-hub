@@ -53,7 +53,9 @@ class UserService implements UserDirectory, UserProvisioning {
         user.emailVerified();
         user.kycVerified(request.fullName());
         users.save(user);
-        onboarding.activate(user, request.pin());
+        users.flush();
+        onboarding.savePin(user, request.pin());
+        onboarding.bankLinked(user.id());
         return user.id();
     }
 }
