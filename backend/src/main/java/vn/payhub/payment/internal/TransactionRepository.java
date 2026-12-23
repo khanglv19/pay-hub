@@ -15,6 +15,8 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
             order by t.id desc""")
     List<Transaction> findPage(long userId, long before, Limit limit);
 
+    Optional<Transaction> findByReference(String reference);
+
     @Query("""
             select t from Transaction t
             where t.reference = :reference and (t.senderId = :userId or t.receiverId = :userId)""")

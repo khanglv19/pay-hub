@@ -1,6 +1,8 @@
 package vn.payhub.shared;
 
 import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.util.Locale;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
@@ -9,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public record Money(@JsonValue BigDecimal value) implements Comparable<Money> {
 
     public static final Money ZERO = new Money(BigDecimal.ZERO);
+    private static final Locale VIETNAMESE = Locale.forLanguageTag("vi-VN");
 
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public Money {
@@ -45,6 +48,11 @@ public record Money(@JsonValue BigDecimal value) implements Comparable<Money> {
     @Override
     public int compareTo(Money other) {
         return value.compareTo(other.value);
+    }
+
+    /** Dạng cho người đọc: 1.234.000đ */
+    public String display() {
+        return NumberFormat.getIntegerInstance(VIETNAMESE).format(value) + "đ";
     }
 
     @Override

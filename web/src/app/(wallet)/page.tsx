@@ -1,4 +1,4 @@
-import { Send } from "lucide-react";
+import { Download, Landmark, Send } from "lucide-react";
 import Link from "next/link";
 
 import { Guilloche } from "@/components/guilloche";
@@ -36,6 +36,21 @@ export default async function HomePage() {
           <Send aria-hidden className="size-5" />
           Chuyển tiền
         </Link>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {[
+            { href: "/top-up", label: "Nạp tiền", icon: Download },
+            { href: "/withdraw", label: "Rút tiền", icon: Landmark },
+          ].map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line bg-white font-semibold hover:border-muted"
+            >
+              <Icon aria-hidden className="size-5 text-note" />
+              {label}
+            </Link>
+          ))}
+        </div>
         <section className="mt-6">
           <h2 className="text-sm text-muted">Hạn mức chuyển tháng này</h2>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
@@ -59,7 +74,7 @@ export default async function HomePage() {
           <TransactionList items={recent.items} />
         ) : (
           <p className="text-muted">
-            Chưa có giao dịch nào. Đưa số {me.phone} cho bạn bè để nhận tiền, hoặc chuyển cho họ khi ví có tiền.
+            Chưa có giao dịch nào. Đưa số {me.phone} cho bạn bè để nhận tiền, hoặc nạp từ ngân hàng của bạn.
           </p>
         )}
       </section>

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import vn.payhub.shared.ApiException;
+import vn.payhub.shared.DataCrypto;
 import vn.payhub.shared.PayHubProperties;
 
 @Service
@@ -70,6 +71,12 @@ class TokenService {
         refreshTokens.findUserIdByTokenHash(hash).flatMap(users::lockById)
                 .flatMap(user -> refreshTokens.findByTokenHash(hash))
                 .ifPresent(token -> refreshTokens.revokeFamily(token.familyId(), clock.instant()));
+    }
+
+    /** Đổi mật khẩu thì mọi thiết bị phải đăng nhập lại. Bên gọi đang khóa dòng user. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void endAllSessions(long userId) {
+        refreshTokens.revokeAll(userId, clock.instant());
     }
 
     private Tokens issue(long userId, String familyId) {

@@ -15,14 +15,20 @@ Trao đổi với chủ dự án (Khang) bằng tiếng Việt đơn giản.
 - Test dùng Oracle thật qua Testcontainers, không dùng H2.
 - Web viết bằng TypeScript (`strict`, `allowJs: false`), không thêm file JavaScript. Ngoại lệ duy nhất là `eslint.config.mjs` do Next.js sinh ra.
 
+- `bank-simulator` là ứng dụng riêng, đóng vai bên thứ ba: không dùng chung code hay database với backend.
+- Mọi kết quả ngân hàng (webhook, hỏi lại, đối soát) chốt qua `BankOrders.complete`. Lỗi mạng hoặc hết giờ chờ là "chưa rõ", không phải thất bại. Gọi HTTP luôn nằm ngoài transaction Oracle.
+
 ## Lệnh
 
-- Cả hệ thống: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build` (web :3100, API :8080, hộp thư :8025)
+- Cả hệ thống: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build` (web :3100, API :8080, hộp thư :8025, ngân hàng :8090)
 - Test backend: `cd backend && mvn test` (cần Docker; một test: `mvn test -Dtest=TransferTest`)
+- Test ngân hàng: `cd bank-simulator && mvn test`; thử lỗi ngẫu nhiên: `node --env-file=deploy/.env tools/bank-chaos.ts`
 - Web: `cd web && npm run build && npm run lint` (đọc `web/AGENTS.md`: Next.js 16 khác bản cũ)
 
 ## Điểm dễ vướng
 
 - Dịch vụ cần lưu lại lần nhập sai (OTP, PIN, mật khẩu) dùng `noRollbackFor = ApiException.class`, nên phải kiểm tra trước rồi mới ghi.
+- `BankOrderCompleted` phải nghe đồng bộ (`@EventListener`), không dùng `@ApplicationModuleListener`: tiền và lệnh phải chốt trong cùng transaction.
+- `Ledger.lockWallets` từ chối ví bị khóa, còn `Ledger.post` thì không, để tiền đang đi dở vẫn về đúng ví.
 - Không đưa mã OTP vào sự kiện: sự kiện được lưu trong bảng `EVENT_PUBLICATION`. Mã gửi qua `EmailSender.sendAfterCommit`.
 - `src/proxy.ts` của web đổi access token hết hạn, vì Server Component không ghi được cookie.

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { ACCESS_COOKIE, BACKEND_URL, REFRESH_COOKIE, sessionCookies, type Tokens } from "@/lib/session";
 
-const PUBLIC_PATHS = ["/login", "/register", "/verify"];
+const PUBLIC_PATHS = ["/login", "/register", "/verify", "/forgot-password"];
 
 /** Đổi access token đã hết hạn trước khi trang chạy, vì Server Component không ghi được cookie. */
 export async function proxy(request: NextRequest) {

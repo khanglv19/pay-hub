@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: bank-simulator
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${BANK_DB_URL:jdbc:h2:file:./data/bank}
+  sql:
+    init:
+      mode: always
+  mail:
+    host: ${BANK_MAIL_HOST:localhost}
+    port: ${BANK_MAIL_PORT:1025}
+
+server:
+  port: 8090
+  servlet:
+    session:
+      # Không gắn jsessionid vào địa chỉ, nếu không lần chuyển trang đầu tiên sẽ lỗi.
+      tracking-modes: cookie
+
+bank:
+  api-key: ${BANK_API_KEY}
+  webhook-secret: ${BANK_WEBHOOK_SECRET}
+  webhook-url: ${BANK_WEBHOOK_URL:http://localhost:8080/api/v1/webhooks/bank}
+  # Tài khoản mẫu đã liên kết sẵn với ba ví demo của PayHub.
+  demo: ${BANK_DEMO:false}
+  # Tỷ lệ lỗi ban đầu, tính theo phần trăm. Đổi được trên trang web của ngân hàng.
+  faults:
+    refuse: ${BANK_FAULT_REFUSE:0}
+    timeout: ${BANK_FAULT_TIMEOUT:0}
+    lost-webhook: ${BANK_FAULT_LOST_WEBHOOK:0}
+    duplicate-webhook: ${BANK_FAULT_DUPLICATE_WEBHOOK:0}
+    late-webhook: ${BANK_FAULT_LATE_WEBHOOK:0}
+    delay-millis: ${BANK_DELAY_MILLIS:1500}
+    statement-errors: ${BANK_STATEMENT_ERRORS:false}

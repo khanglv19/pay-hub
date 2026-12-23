@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.json.JsonMapper;
 
 import vn.payhub.identity.UserInfo;
+import vn.payhub.support.FakeBank;
 import vn.payhub.support.IntegrationTest;
 import vn.payhub.support.RecordingMailSender;
 import vn.payhub.support.TestClock;
@@ -57,6 +58,18 @@ class AccountFlowTest {
         assertStatus(post("/kyc", token, kyc("0792" + phone.substring(2))), 204);
         assertThat(code(post("/pin", token, Map.of("pin", "123456")))).isEqualTo("WEAK_PIN");
         assertStatus(post("/pin", token, Map.of("pin", "135790")), 204);
+        assertThat(this.<String>read(get("/me", token), "$.status")).isEqualTo("PENDING_LINK");
+        assertThat(code(topUp(token, 100_000, "135790"))).isEqualTo("ACCOUNT_NOT_ACTIVE");
+
+        assertThat(code(post("/linked-accounts", token, Map.of("bankCode", "SONGHONG", "accountNo", "0000000000"))))
+                .isEqualTo("NAME_MISMATCH");
+        String linkRequest = read(post("/linked-accounts", token,
+                Map.of("bankCode", "SONGHONG", "accountNo", phone + "77")), "$.requestId");
+        assertThat(code(post("/linked-accounts/" + linkRequest + "/confirm", token, Map.of("otp", "111111"))))
+                .isEqualTo("OTP_INCORRECT");
+        assertStatus(post("/linked-accounts/" + linkRequest + "/confirm", token,
+                Map.of("otp", FakeBank.LINK_OTP)), 204);
+        assertThat(this.<String>read(get("/linked-account", token), "$.accountMasked")).startsWith("***").endsWith("77");
 
         MvcTestResult me = get("/me", token);
         assertThat(this.<String>read(me, "$.status")).isEqualTo("ACTIVE");
@@ -140,6 +153,40 @@ class AccountFlowTest {
         // Mã chỉ dùng được một lần.
         assertThat(code(post("/pin/reset", token,
                 Map.of("otp", mail.lastCodeFor(user.email()), "newPin", "908173")))).isEqualTo("OTP_EXPIRED");
+    }
+
+    @Test
+    void forgottenPasswordCanBeResetAndEndsOldSessions() throws Exception {
+        UserInfo user = wallets.create(0);
+        String oldSession = read(login(user.phone(), Wallets.PASSWORD), "$.refreshToken");
+        for (int i = 0; i < 5; i++) {
+            login(user.phone(), "sai-mat-khau");
+        }
+        assertStatus(post("/auth/password/reset-otp", null, Map.of("phone", user.phone())), 202);
+        // Số chưa đăng ký cũng trả lời y như vậy.
+        assertStatus(post("/auth/password/reset-otp", null, Map.of("phone", "0888888888")), 202);
+
+        String otp = mail.lastCodeFor(user.email());
+        assertThat(code(resetPassword(user.phone(), otp.equals("111111") ? "222222" : "111111")))
+                .isEqualTo("OTP_INCORRECT");
+        assertStatus(resetPassword(user.phone(), otp), 204);
+        assertStatus(login(user.phone(), "MatKhauMoi1"), 200);
+        assertThat(code(login(user.phone(), Wallets.PASSWORD))).isEqualTo("BAD_CREDENTIALS");
+        clock.advance(Duration.ofSeconds(11));
+        assertThat(code(refresh(oldSession))).isEqualTo("SESSION_EXPIRED");
+    }
+
+    private MvcTestResult resetPassword(String phone, String code) {
+        return post("/auth/password/reset", null, Map.of("phone", phone, "code", code, "newPassword", "MatKhauMoi1"));
+    }
+
+    private MvcTestResult topUp(String token, long amount, String pin) {
+        return mvc.post().uri("/api/v1/topups")
+                .header("Authorization", "Bearer " + token)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("amount", amount, "pin", pin)))
+                .exchange();
     }
 
     @Test

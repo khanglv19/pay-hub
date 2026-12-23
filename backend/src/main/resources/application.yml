@@ -1,6 +1,11 @@
 spring:
   application:
     name: payhub
+  task:
+    scheduling:
+      pool:
+        # Đối soát chạy lâu không được làm chậm việc gửi lệnh cho ngân hàng.
+        size: 4
   datasource:
     url: ${PAYHUB_DB_URL:jdbc:oracle:thin:@//localhost:1521/FREEPDB1}
     username: payhub_app
@@ -54,3 +59,15 @@ payhub:
   transfer:
     min-amount: 1000
     monthly-limit: 100000000
+  bank-transfer:
+    min-amount: 10000
+    max-amount: 50000000
+  bank:
+    url: ${PAYHUB_BANK_URL:http://localhost:8090}
+    api-key: ${PAYHUB_BANK_API_KEY}
+    webhook-secret: ${PAYHUB_BANK_WEBHOOK_SECRET}
+    poll-interval: 1s
+    review-after: 24h
+  reconciliation:
+    # 1 giờ sáng giờ Việt Nam, đối soát ngày hôm trước.
+    cron: "0 0 1 * * *"

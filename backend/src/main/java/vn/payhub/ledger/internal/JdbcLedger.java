@@ -61,7 +61,10 @@ class JdbcLedger implements Ledger {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void lockWallets(Collection<Long> userIds) {
-        lock(userIds.stream().map(AccountRef::wallet).toList());
+        Map<String, Wallet> wallets = lock(userIds.stream().map(AccountRef::wallet).toList());
+        if (wallets.values().stream().anyMatch(wallet -> !"ACTIVE".equals(wallet.status))) {
+            throw ApiException.forbidden("WALLET_LOCKED", "Ví đang bị khóa, không thể giao dịch.");
+        }
     }
 
     @Override
@@ -108,9 +111,6 @@ class JdbcLedger implements Ledger {
         Map<String, Wallet> locked = new HashMap<>();
         for (Long id : ids) {
             Wallet wallet = lockOne(id);
-            if (!"ACTIVE".equals(wallet.status)) {
-                throw ApiException.forbidden("WALLET_LOCKED", "Ví đang bị khóa, không thể giao dịch.");
-            }
             locked.put(wallet.code, wallet);
         }
         return locked;

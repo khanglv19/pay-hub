@@ -80,7 +80,7 @@ export async function submitKyc(_: FormState, form: FormData): Promise<FormState
 export async function createPin(pin: string): Promise<FormState> {
   const result = await api("POST", "/pin", { body: { pin } });
   if (!result.ok) return { error: result.message };
-  redirect("/");
+  redirect("/onboarding");
 }
 
 export async function requestPinReset(): Promise<FormState> {
@@ -91,6 +91,50 @@ export async function requestPinReset(): Promise<FormState> {
 export async function resetPin(otp: string, newPin: string): Promise<FormState> {
   const result = await api("POST", "/pin/reset", { body: { otp, newPin } });
   return result.ok ? undefined : { error: result.message };
+}
+
+export async function requestPasswordReset(phone: string): Promise<FormState> {
+  const result = await api("POST", "/auth/password/reset-otp", { anonymous: true, body: { phone } });
+  return result.ok ? undefined : { error: result.message };
+}
+
+export async function resetPassword(phone: string, code: string, newPassword: string): Promise<Failure> {
+  const result = await api("POST", "/auth/password/reset", { anonymous: true, body: { phone, code, newPassword } });
+  if (!result.ok) return result;
+  redirect("/login?reset=1");
+}
+
+export type LinkDraft = { ok: true; requestId: string; accountMasked: string } | Failure;
+
+export async function requestBankLink(bankCode: string, accountNo: string): Promise<LinkDraft> {
+  const result = await api<{ requestId: string; accountMasked: string }>("POST", "/linked-accounts", {
+    body: { bankCode, accountNo },
+  });
+  return result.ok ? { ok: true, ...result.data } : result;
+}
+
+export async function confirmBankLink(requestId: string, otp: string): Promise<Failure> {
+  const result = await api("POST", `/linked-accounts/${encodeURIComponent(requestId)}/confirm`, { body: { otp } });
+  if (!result.ok) return result;
+  redirect("/");
+}
+
+export async function newIdempotencyKey(): Promise<string> {
+  return randomUUID();
+}
+
+export async function moveBankMoney(request: {
+  kind: "topups" | "withdrawals";
+  amount: number;
+  pin: string;
+  idempotencyKey: string;
+}): Promise<Failure> {
+  const result = await api<Transaction>("POST", `/${request.kind}`, {
+    body: { amount: request.amount, pin: request.pin },
+    headers: { "Idempotency-Key": request.idempotencyKey },
+  });
+  if (!result.ok) return result;
+  redirect(`/transactions/${result.data.reference}?new=1`);
 }
 
 export type TransferDraft = { ok: true; phone: string; maskedName: string; idempotencyKey: string } | Failure;

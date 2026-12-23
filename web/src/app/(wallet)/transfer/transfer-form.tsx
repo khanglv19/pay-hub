@@ -3,18 +3,11 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
+import { AmountField } from "@/components/amount-field";
 import { PinInput } from "@/components/pin-input";
 import { Button, ErrorText, Field, TextButton } from "@/components/ui";
 import { prepareTransfer, transfer } from "@/lib/actions";
-import { formatMoney, formatNumber } from "@/lib/format";
-
-/** Nút chọn nhanh mang màu của đúng tờ tiền đó. */
-const NOTES = [
-  { value: 50_000, color: "#a3476b" },
-  { value: 100_000, color: "#3f6f3a" },
-  { value: 200_000, color: "#96472f" },
-  { value: 500_000, color: "#0a5566" },
-];
+import { formatMoney } from "@/lib/format";
 
 type Recipient = { phone: string; maskedName: string; idempotencyKey: string };
 
@@ -121,33 +114,7 @@ export function TransferForm({ balance }: { balance: number }) {
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
         />
-        <div>
-          <Field
-            label="Số tiền"
-            name="amount"
-            inputMode="numeric"
-            autoComplete="off"
-            required
-            placeholder="0"
-            hint={`Số dư: ${formatMoney(balance)}`}
-            value={amount ? formatNumber(amount) : ""}
-            onChange={(event) => setAmount(Number(event.target.value.replace(/\D/g, "").slice(0, 12)))}
-          />
-          <div className="mt-3 grid grid-cols-4 gap-2">
-            {NOTES.map(({ value, color }) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setAmount(value)}
-                aria-pressed={amount === value}
-                style={{ backgroundColor: color }}
-                className="min-h-11 rounded-md text-sm font-semibold text-white tabular-nums ring-ink ring-offset-2 ring-offset-paper aria-pressed:ring-2"
-              >
-                {formatNumber(value)}
-              </button>
-            ))}
-          </div>
-        </div>
+        <AmountField value={amount} onChange={setAmount} hint={`Số dư: ${formatMoney(balance)}`} />
         <Field label="Lời nhắn (không bắt buộc)" name="note" maxLength={200} value={note} onChange={(event) => setNote(event.target.value)} />
         <ErrorText>{error}</ErrorText>
         <Button disabled={pending}>{pending ? "Đang tìm người nhận…" : "Tiếp tục"}</Button>

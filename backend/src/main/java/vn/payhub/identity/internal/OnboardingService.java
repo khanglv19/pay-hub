@@ -13,11 +13,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import vn.payhub.identity.UserActivated;
+import vn.payhub.identity.UserActivation;
 import vn.payhub.shared.ApiException;
+import vn.payhub.shared.DataCrypto;
 
 /** eKYC giả lập và tạo PIN lần đầu. */
 @Service
-class OnboardingService {
+class OnboardingService implements UserActivation {
 
     private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int MIN_AGE = 15;
@@ -70,13 +72,22 @@ class OnboardingService {
     public void createPin(long userId, String pin) {
         User user = inStatus(userId, User.Status.PENDING_PIN);
         PinRules.requireStrong(pin);
-        activate(user, pin);
+        savePin(user, pin);
+    }
+
+    void savePin(User user, String pin) {
+        pins.save(new Pin(user.id(), passwords.encode(pin), clock.instant()));
+        user.pinCreated();
     }
 
     /** Bên nghe UserActivated chạy cùng transaction, nên tài khoản hoạt động và ví luôn xuất hiện cùng nhau. */
+    @Override
     @Transactional
-    void activate(User user, String pin) {
-        pins.save(new Pin(user.id(), passwords.encode(pin), clock.instant()));
+    public void bankLinked(long userId) {
+        User user = users.lockById(userId).orElseThrow();
+        if (user.status() != User.Status.PENDING_LINK) {
+            return;
+        }
         user.activate();
         users.flush();
         events.publishEvent(new UserActivated(user.id()));

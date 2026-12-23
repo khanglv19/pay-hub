@@ -21,7 +21,7 @@ class TestEnvironment {
     }
 
     @Bean
-    DynamicPropertyRegistrar properties(OracleContainer oracle) {
+    DynamicPropertyRegistrar properties(OracleContainer oracle, FakeBank bank) {
         return registry -> {
             registry.add("spring.datasource.url",
                     () -> "jdbc:oracle:thin:@//" + oracle.getHost() + ":" + oracle.getOraclePort() + "/FREEPDB1");
@@ -29,6 +29,10 @@ class TestEnvironment {
             registry.add("spring.flyway.password", () -> "owner_test");
             registry.add("payhub.jwt-secret", () -> "test-secret-test-secret-test-secret");
             registry.add("payhub.data-key", () -> "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+            registry.add("payhub.bank.url", bank::url);
+            registry.add("payhub.bank.api-key", () -> "test-bank-key");
+            registry.add("payhub.bank.webhook-secret", () -> FakeBank.WEBHOOK_SECRET);
+            registry.add("payhub.bank.poll-interval", () -> "100ms");
         };
     }
 
@@ -42,6 +46,11 @@ class TestEnvironment {
     @Primary
     RecordingMailSender mailSender() {
         return new RecordingMailSender();
+    }
+
+    @Bean
+    FakeBank fakeBank() {
+        return new FakeBank();
     }
 
     @Bean

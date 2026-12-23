@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ngân hàng giả lập</title>
+  <style>
+    :root { --ink: #23262f; --muted: #5d6474; --line: #d5d9e2; --brand: #4a3f8f; }
+    * { box-sizing: border-box; }
+    body { margin: 0 auto; max-width: 70rem; padding: 2rem 1rem 4rem; color: var(--ink); background: #f3f4f8; font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    h2 { margin: 0 0 1rem; font-size: 1.15rem; }
+    p { margin: .4rem 0; max-width: 65ch; }
+    .columns { display: grid; gap: 1.5rem; margin: 1.5rem 0; }
+    @media (min-width: 52rem) { .columns { grid-template-columns: 1fr 1fr; } }
+    section { padding: 1.25rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+    label { display: grid; grid-template-columns: 1fr 9rem; align-items: center; gap: .75rem; margin-bottom: .6rem; }
+    label.wide { grid-template-columns: 1fr; gap: .2rem; }
+    input, select { width: 100%; min-height: 2.5rem; padding: .3rem .6rem; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+    input[type=checkbox] { width: 1.3rem; min-height: 1.3rem; justify-self: end; }
+    button { min-height: 2.6rem; padding: 0 1.2rem; border: 0; border-radius: 4px; background: var(--brand); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    :focus-visible { outline: 3px solid #d08a1d; outline-offset: 2px; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .5rem .75rem .5rem 0; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
+    th { color: var(--muted); font-weight: 500; }
+    .number { text-align: right; font-variant-numeric: tabular-nums; }
+    .notice { padding: .8rem 1rem; border-radius: 6px; background: #e4efe2; }
+    .error { background: #f8e3e0; }
+    a { color: var(--brand); }
+  </style>
+</head>
+<body>
+<h1>Ngân hàng giả lập</h1>
+<p>Đóng vai ngân hàng để thử PayHub. Mọi tài khoản và tiền ở đây đều không có thật.</p>
+<p class="notice" th:if="${opened}">Đã mở tài khoản <strong th:text="${opened}"></strong> với số dư 50.000.000đ. Dùng số này để liên kết trong PayHub.</p>
+<p class="notice error" th:if="${error}" th:text="${error}"></p>
+
+<div class="columns">
+  <section>
+    <h2>Mở tài khoản</h2>
+    <form method="post" action="/accounts">
+      <label class="wide">Ngân hàng
+        <select name="bankCode"><option th:each="bank : ${banks}" th:value="${bank.key}" th:text="${bank.value}"></option></select>
+      </label>
+      <label class="wide">Họ tên (phải trùng tên trên ví)<input name="holderName" required maxlength="100"></label>
+      <label class="wide">Số điện thoại nhận mã<input name="phone" required inputmode="tel" maxlength="10"></label>
+      <button>Mở tài khoản</button>
+    </form>
+  </section>
+  <section>
+    <h2>Lỗi cố ý</h2>
+    <form method="post" action="/faults" th:object="${faults}">
+      <label>Từ chối lệnh (%)<input type="number" min="0" max="100" name="refuse" th:value="${faults.refuse}"></label>
+      <label>Nhận lệnh nhưng không trả lời (%)<input type="number" min="0" max="100" name="timeout" th:value="${faults.timeout}"></label>
+      <label>Mất webhook (%)<input type="number" min="0" max="100" name="lostWebhook" th:value="${faults.lostWebhook}"></label>
+      <label>Gửi trùng webhook (%)<input type="number" min="0" max="100" name="duplicateWebhook" th:value="${faults.duplicateWebhook}"></label>
+      <label>Webhook trễ 30 giây (%)<input type="number" min="0" max="100" name="lateWebhook" th:value="${faults.lateWebhook}"></label>
+      <label>Thời gian xử lý (ms)<input type="number" min="0" max="600000" name="delayMillis" th:value="${faults.delayMillis}"></label>
+      <label>Cài dòng sai vào sao kê<input type="checkbox" name="statementErrors" value="true" th:checked="${faults.statementErrors}"></label>
+      <button>Lưu</button>
+    </form>
+  </section>
+</div>
+
+<section>
+  <h2>Sao kê</h2>
+  <p>
+    <a th:href="@{/statements/{d}(d=${today})}">Hôm nay</a>,
+    <a th:href="@{/statements/{d}(d=${today.minusDays(1)})}">hôm qua</a>
+  </p>
+  <p th:unless="${#lists.isEmpty(todayErrors)}">Dòng sai đã cài hôm nay:
+    <span th:each="e, i : ${todayErrors}"><span th:text="${e.kind + ' ' + e.reference}"></span><span th:unless="${i.last}">, </span></span></p>
+  <p th:unless="${#lists.isEmpty(yesterdayErrors)}">Dòng sai đã cài hôm qua:
+    <span th:each="e, i : ${yesterdayErrors}"><span th:text="${e.kind + ' ' + e.reference}"></span><span th:unless="${i.last}">, </span></span></p>
+</section>
+
+<div class="columns">
+  <section class="scroll">
+    <h2>Tài khoản</h2>
+    <table>
+      <tr><th>Số</th><th>Chủ tài khoản</th><th class="number">Số dư</th></tr>
+      <tr th:each="a : ${accounts}">
+        <td th:text="${a.accountNo}"></td><td th:text="${a.holderName}"></td>
+        <td class="number" th:text="${#numbers.formatInteger(a.balance, 1, 'POINT')}"></td>
+      </tr>
+    </table>
+  </section>
+  <section class="scroll">
+    <h2>Lệnh gần đây</h2>
+    <table>
+      <tr><th>Mã tham chiếu</th><th>Loại</th><th>Trạng thái</th><th class="number">Số tiền</th></tr>
+      <tr th:each="o : ${orders}">
+        <td th:text="${o.reference}"></td><td th:text="${o.kind == 'DEBIT' ? 'Trừ tiền' : 'Ghi có'}"></td>
+        <td th:text="${o.status}"></td>
+        <td class="number" th:text="${#numbers.formatInteger(o.amount, 1, 'POINT')}"></td>
+      </tr>
+    </table>
+    <p th:if="${#lists.isEmpty(orders)}">Chưa có lệnh nào.</p>
+  </section>
+</div>
+</body>
+</html>

@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import vn.payhub.shared.ApiException;
+import vn.payhub.shared.DataCrypto;
 import vn.payhub.shared.EmailSender;
 
 /** Bên gọi phải khóa dòng user trước, nhờ vậy hai lần thử mã cùng lúc không qua mặt được bộ đếm. */
@@ -41,6 +42,7 @@ class OtpService {
         String action = switch (purpose) {
             case VERIFY_EMAIL -> "xác minh email";
             case RESET_PIN -> "đặt lại mã PIN";
+            case RESET_PASSWORD -> "đặt lại mật khẩu";
         };
         emailSender.sendAfterCommit(user.email(), "Mã " + action + " PayHub", """
                 Mã %s của bạn là: %s

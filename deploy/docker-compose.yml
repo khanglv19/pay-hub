@@ -26,6 +26,21 @@ services:
       - "127.0.0.1:8025:8025"
       - "127.0.0.1:1025:1025"
 
+  # Ngân hàng giả lập, một ứng dụng riêng. Mở http://localhost:8090 để tạo tài khoản và bật lỗi.
+  bank:
+    build: ../bank-simulator
+    environment:
+      BANK_API_KEY: ${PAYHUB_BANK_API_KEY:?chưa có trong deploy/.env, hãy chạy lại deploy/create-env.ps1}
+      BANK_WEBHOOK_SECRET: ${PAYHUB_BANK_WEBHOOK_SECRET:?chưa có trong deploy/.env, hãy chạy lại deploy/create-env.ps1}
+      BANK_WEBHOOK_URL: http://backend:8080/api/v1/webhooks/bank
+      BANK_MAIL_HOST: mailpit
+      BANK_DEMO: "true"
+      BANK_STATEMENT_ERRORS: ${BANK_STATEMENT_ERRORS:-false}
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - bank-data:/app/data
+
   backend:
     build: ../backend
     environment:
@@ -36,6 +51,9 @@ services:
       PAYHUB_JWT_SECRET: ${PAYHUB_JWT_SECRET:?chưa có trong deploy/.env}
       PAYHUB_DATA_KEY: ${PAYHUB_DATA_KEY:?chưa có trong deploy/.env}
       PAYHUB_MAIL_HOST: mailpit
+      PAYHUB_BANK_URL: http://bank:8090
+      PAYHUB_BANK_API_KEY: ${PAYHUB_BANK_API_KEY}
+      PAYHUB_BANK_WEBHOOK_SECRET: ${PAYHUB_BANK_WEBHOOK_SECRET}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -53,4 +71,5 @@ services:
       - backend
 
 volumes:
+  bank-data:
   oracle-data:

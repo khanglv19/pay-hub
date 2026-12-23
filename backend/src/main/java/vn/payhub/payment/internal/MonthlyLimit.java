@@ -3,7 +3,6 @@ package vn.payhub.payment.internal;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.YearMonth;
-import java.time.ZoneId;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -13,12 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.payhub.shared.ApiException;
 import vn.payhub.shared.Money;
 import vn.payhub.shared.PayHubProperties;
+import vn.payhub.shared.VietnamTime;
 
-/** Tổng tiền ra trong tháng, tính theo giờ Việt Nam. */
+/** Tổng tiền chuyển đi trong tháng. Rút về tài khoản của chính mình không tính, theo Thông tư 40/2024. */
 @Component
 class MonthlyLimit {
-
-    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final JdbcClient jdbc;
     private final PayHubProperties properties;
@@ -63,6 +61,6 @@ class MonthlyLimit {
     }
 
     private String period() {
-        return YearMonth.now(clock.withZone(VIETNAM)).toString();
+        return YearMonth.from(VietnamTime.today(clock)).toString();
     }
 }
