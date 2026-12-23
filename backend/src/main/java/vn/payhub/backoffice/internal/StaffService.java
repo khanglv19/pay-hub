@@ -76,7 +76,7 @@ class StaffService implements StaffProvisioning {
     }
 
     StaffSession login(String username, String password) {
-        rateLimiter.check("staff-login:" + username, 5, Duration.ofMinutes(15));
+        rateLimiter.check("staff-login:" + username, 10, Duration.ofMinutes(15));
         Credentials found = jdbc.sql("SELECT id, password_hash, status FROM bo_staff WHERE username = :username")
                 .param("username", username).query(Credentials.class).optional().orElse(null);
         // Vẫn băm khi tên không tồn tại, để thời gian trả lời không lộ tên nào có thật.

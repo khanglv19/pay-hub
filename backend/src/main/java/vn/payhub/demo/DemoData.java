@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -49,13 +50,16 @@ class DemoData implements ApplicationRunner {
     private final Ledger ledger;
     private final BankGateway bank;
     private final StaffProvisioning staff;
+    private final int loadWallets;
 
-    DemoData(UserDirectory users, UserProvisioning provisioning, Ledger ledger, BankGateway bank, StaffProvisioning staff) {
+    DemoData(UserDirectory users, UserProvisioning provisioning, Ledger ledger, BankGateway bank, StaffProvisioning staff,
+            @Value("${payhub.demo.load-wallets:0}") int loadWallets) {
         this.users = users;
         this.provisioning = provisioning;
         this.ledger = ledger;
         this.bank = bank;
         this.staff = staff;
+        this.loadWallets = loadWallets;
     }
 
     @Override
@@ -73,14 +77,29 @@ class DemoData implements ApplicationRunner {
                 // Ngân hàng giả lập có sẵn đúng các tài khoản và token này.
                 bank.provisionLink(userId, demo.bankCode(), demo.accountNo(), "demo-link-" + user.phone());
             }
-            if (existing.isPresent()) {
-                continue;
+            if (existing.isEmpty()) {
+                openBalance(userId);
+                log.info("Đã tạo ví mẫu {}", user.phone());
             }
-            ledger.post(JournalRequest.of("DEMO-OPENING-" + userId, "TOP_UP")
-                    .debit(SystemAccount.BANK_ESCROW, OPENING_BALANCE)
-                    .credit(AccountRef.wallet(userId), OPENING_BALANCE)
-                    .build());
-            log.info("Đã tạo ví mẫu {}", user.phone());
         }
+        createLoadWallets();
+    }
+
+    /** Ví chỉ để thử tải (tools/load-test.ts), không liên kết ngân hàng. Mặc định không tạo. */
+    private void createLoadWallets() {
+        for (int i = 1; i <= loadWallets; i++) {
+            String phone = "0980%06d".formatted(i);
+            if (users.findActiveByPhone(phone).isEmpty()) {
+                openBalance(provisioning.createActiveUser(
+                        new NewUser(phone, phone + "@payhub.local", "VÍ THỬ TẢI " + i, PASSWORD, PIN)));
+            }
+        }
+    }
+
+    private void openBalance(long userId) {
+        ledger.post(JournalRequest.of("DEMO-OPENING-" + userId, "TOP_UP")
+                .debit(SystemAccount.BANK_ESCROW, OPENING_BALANCE)
+                .credit(AccountRef.wallet(userId), OPENING_BALANCE)
+                .build());
     }
 }

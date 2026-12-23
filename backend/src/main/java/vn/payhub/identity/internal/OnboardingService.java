@@ -8,7 +8,6 @@ import java.util.Locale;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,17 +29,17 @@ class OnboardingService implements UserActivation {
     private final KycProfileRepository profiles;
     private final PinRepository pins;
     private final DataCrypto crypto;
-    private final PasswordEncoder passwords;
+    private final PinHasher pinHasher;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     OnboardingService(UserRepository users, KycProfileRepository profiles, PinRepository pins, DataCrypto crypto,
-            PasswordEncoder passwords, ApplicationEventPublisher events, Clock clock) {
+            PinHasher pinHasher, ApplicationEventPublisher events, Clock clock) {
         this.users = users;
         this.profiles = profiles;
         this.pins = pins;
         this.crypto = crypto;
-        this.passwords = passwords;
+        this.pinHasher = pinHasher;
         this.events = events;
         this.clock = clock;
     }
@@ -76,7 +75,7 @@ class OnboardingService implements UserActivation {
     }
 
     void savePin(User user, String pin) {
-        pins.save(new Pin(user.id(), passwords.encode(pin), clock.instant()));
+        pins.save(new Pin(user.id(), pinHasher.hash(user.id(), pin), clock.instant()));
         user.pinCreated();
     }
 

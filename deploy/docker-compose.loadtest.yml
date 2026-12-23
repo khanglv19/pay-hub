@@ -1,0 +1,8 @@
+# Dùng thêm khi thử tải: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.loadtest.yml --env-file deploy/.env up -d --build
+services:
+  backend:
+    environment:
+      # 100 ví 0980000001 đến 0980000100.
+      PAYHUB_DEMO_LOADWALLETS: "100"
+      # Bình thường 10 giao dịch trong 5 phút là phải xác thực thêm, thử tải thì vượt ngay.
+      PAYHUB_STEPUP_BURSTCOUNT: "1000000"

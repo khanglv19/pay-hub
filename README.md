@@ -9,6 +9,7 @@ Ví điện tử mini viết bằng Java Spring Boot, Oracle và Next.js. Phần
 - Giai đoạn 1: mở ví, xác minh email, eKYC giả lập, mã PIN, chuyển tiền bằng số điện thoại, hạn mức tháng, lịch sử, mail báo biến động số dư.
 - Giai đoạn 2: liên kết ngân hàng, nạp, rút, webhook có chữ ký, hỏi lại khi ngân hàng không trả lời, đối soát sao kê mỗi ngày, quên mật khẩu. Ngân hàng là một ứng dụng giả lập riêng, có thể cố ý gây lỗi.
 - Giai đoạn 3: cửa hàng nhận tiền bằng QR tĩnh và QR động, phí người bán, hoàn tiền, xác thực thêm bằng OTP và khuôn mặt giả lập cho giao dịch rủi ro, khiếu nại, và trang vận hành cho nhân viên.
+- Giai đoạn 4: gửi log sang [LogHub](https://github.com/khanglv19/log-hub), thử tải, CI, tài liệu.
 
 ## Chạy thử
 
@@ -72,6 +73,14 @@ node --env-file=deploy/.env tools/bank-chaos.ts
 
 Script bật lỗi ngẫu nhiên, gửi 30 lệnh nạp và rút, rồi so từng giao dịch với ngân hàng và tính lại từng số dư.
 
+## Gửi log sang LogHub
+
+PayHub ghi mỗi request một dòng log, kèm mã theo dõi `X-Trace-Id`. Muốn xem trên LogHub: bật LogHub, tạo ứng dụng `payhub` và một API key ở đó, thêm dòng `PAYHUB_LOGHUB_API_KEY=...` vào `deploy/.env` rồi chạy lại lệnh `docker compose ... up -d`. Số điện thoại, số tài khoản và email được che trước khi gửi. LogHub tắt thì ví vẫn chạy bình thường.
+
+## Thử tải
+
+Trên máy 4 nhân chạy chung mọi thứ: khoảng 120 đến 150 lần chuyển mỗi giây, không lỗi, không lệch đồng nào. Cách chạy và số đo ở [docs/load-test.md](docs/load-test.md).
+
 ## Cách tiền được giữ đúng
 
 - Mỗi giao dịch là một bút toán, tổng Nợ luôn bằng tổng Có. Tạo bút toán lệch sẽ báo lỗi ngay trong code.
@@ -92,10 +101,10 @@ Các điều này được kiểm tra trong `TransferTest`, `BankTransferTest`, 
 ## Cấu trúc
 
 ```
-backend/         Spring Boot, chia module: identity, ledger, bankgateway, payment, reconciliation, backoffice, notification, demo, shared
+backend/         Spring Boot, chia module: identity, ledger, bankgateway, payment, reconciliation, backoffice, notification, observability, demo, shared
 bank-simulator/  Ngân hàng giả lập, ứng dụng Spring Boot riêng, chỉ nói chuyện với PayHub qua HTTP
 web/             Next.js, giữ token trong cookie httpOnly và gọi backend từ phía máy chủ
-tools/           Script thử ngân hàng lỗi ngẫu nhiên
+tools/           Script thử ngân hàng lỗi ngẫu nhiên và thử tải
 deploy/          docker-compose và script tạo user Oracle
 ```
 
