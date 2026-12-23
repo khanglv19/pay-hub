@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+
+import { logout } from "@/lib/actions";
+import { load } from "@/lib/api";
+import type { Me } from "@/lib/types";
+
+import { ResetPin } from "./reset-pin";
+
+export const metadata: Metadata = { title: "Tài khoản" };
+
+export default async function AccountPage() {
+  const me = await load<Me>("/me");
+  return (
+    <div className="max-w-md">
+      <h1 className="text-2xl font-semibold">Tài khoản</h1>
+      <dl className="mt-5 divide-y divide-line border-y border-line">
+        {[
+          ["Họ và tên", me.fullName],
+          ["Số điện thoại", me.phone],
+          ["Email", me.email],
+        ].map(([name, value]) => (
+          <div key={name} className="flex justify-between gap-6 py-3">
+            <dt className="shrink-0 text-muted">{name}</dt>
+            <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <h2 className="mt-8 mb-3 text-lg font-semibold">Mã PIN</h2>
+      <ResetPin />
+      <form action={logout} className="mt-10">
+        <button className="min-h-12 w-full rounded-xl border border-line bg-white font-semibold hover:border-muted">
+          Đăng xuất
+        </button>
+      </form>
+    </div>
+  );
+}

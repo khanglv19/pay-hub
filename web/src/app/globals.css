@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+/* Màu lấy từ tiền polymer: xanh lam của tờ 500.000đ, hồng của tờ 50.000đ. */
+@theme {
+  --color-ink: #12303a;
+  --color-muted: #55707a;
+  --color-note: #0a5566;
+  --color-note-deep: #073f4d;
+  --color-lotus: #b4326b;
+  --color-paper: #e9f1f2;
+  --color-line: #cfdee1;
+  --color-in: #14734f;
+  --color-danger: #a8261c;
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-lotus);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Con dấu trên biên nhận: chuyển động duy nhất của ứng dụng, chỉ chạy khi vừa chuyển tiền xong. */
+  .stamp {
+    animation: stamp 420ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      transform: scale(1.8) rotate(-24deg);
+    }
+  }
+}
