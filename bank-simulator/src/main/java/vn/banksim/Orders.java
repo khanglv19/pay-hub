@@ -79,7 +79,11 @@ class Orders {
     }
 
     private void process(String reference) {
-        Order order = find(reference).orElseThrow();
+        // Khóa dòng rồi mới xem trạng thái, để hai lượt xử lý cùng lúc không chuyển tiền hai lần.
+        Order order = jdbc.sql(SELECT + "WHERE reference = ? FOR UPDATE").param(reference).query(Order.class).single();
+        if (!order.status().equals(PROCESSING)) {
+            return;
+        }
         boolean debit = order.kind().equals("DEBIT");
         String from = debit ? order.accountNo() : Accounts.ESCROW;
         String to = debit ? Accounts.ESCROW : order.accountNo();

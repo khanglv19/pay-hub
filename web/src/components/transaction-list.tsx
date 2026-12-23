@@ -2,6 +2,7 @@ import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { dayLabel, formatMoney, formatTime } from "@/lib/format";
+import { STATUS_LABEL } from "@/lib/transaction";
 import type { Transaction } from "@/lib/types";
 
 export function TransactionList({ items }: { items: Transaction[] }) {
@@ -24,6 +25,9 @@ export function TransactionList({ items }: { items: Transaction[] }) {
 
 function Row({ transaction }: { transaction: Transaction }) {
   const incoming = transaction.direction === "IN";
+  const succeeded = transaction.status === "SUCCEEDED";
+  const amountColor =
+    transaction.status === "FAILED" ? "text-muted line-through" : incoming && succeeded ? "text-in" : "";
   const Icon = incoming ? ArrowDownLeft : ArrowUpRight;
   return (
     <li>
@@ -34,10 +38,11 @@ function Row({ transaction }: { transaction: Transaction }) {
           <span className="block truncate text-sm text-muted">
             {formatTime(transaction.createdAt)}
             {transaction.note && `, ${transaction.note}`}
+            {!succeeded && `, ${STATUS_LABEL[transaction.status].toLowerCase()}`}
           </span>
         </span>
-        <span className={`shrink-0 font-semibold tabular-nums ${incoming ? "text-in" : ""}`}>
-          <span className="sr-only">{incoming ? "Nhận " : "Chuyển "}</span>
+        <span className={`shrink-0 font-semibold tabular-nums ${amountColor}`}>
+          <span className="sr-only">{incoming ? "Tiền vào " : "Tiền ra "}</span>
           {incoming ? "+" : "−"}
           {formatMoney(transaction.amount)}
         </span>

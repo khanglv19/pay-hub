@@ -15,6 +15,10 @@ spring:
 
 server:
   port: 8090
+  servlet:
+    session:
+      # Không gắn jsessionid vào địa chỉ, nếu không lần chuyển trang đầu tiên sẽ lỗi.
+      tracking-modes: cookie
 
 bank:
   api-key: ${BANK_API_KEY}

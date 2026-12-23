@@ -5,15 +5,24 @@ import { notFound } from "next/navigation";
 import { buttonStyle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDay, formatMoney, formatNumber, formatTime } from "@/lib/format";
+import { STATUS_LABEL } from "@/lib/transaction";
 import type { Transaction } from "@/lib/types";
+
+import { RefreshWhileWaiting } from "./refresh-while-waiting";
 
 export const metadata: Metadata = { title: "Chi tiết giao dịch" };
 
-const STATUS = {
-  PROCESSING: "Đang xử lý",
-  SUCCEEDED: "Thành công",
-  FAILED: "Thất bại",
-  NEEDS_REVIEW: "Đang kiểm tra",
+const STAMP = {
+  PROCESSING: "border-lotus text-lotus",
+  SUCCEEDED: "border-in text-in",
+  FAILED: "border-danger text-danger",
+  NEEDS_REVIEW: "border-lotus text-lotus",
+};
+
+const TITLE = {
+  TRANSFER: { IN: "Đã nhận", OUT: "Đã chuyển" },
+  TOP_UP: { IN: "Nạp tiền", OUT: "Nạp tiền" },
+  WITHDRAWAL: { IN: "Rút tiền", OUT: "Rút tiền" },
 };
 
 export default async function TransactionPage({
@@ -31,10 +40,11 @@ export default async function TransactionPage({
   }
   const transaction = result.data;
   const incoming = transaction.direction === "IN";
+  const bank = transaction.type !== "TRANSFER";
   const rows = [
     [incoming ? "Từ" : "Đến", transaction.counterpartyName],
-    ["Số điện thoại", transaction.counterpartyPhone],
-    ["Lời nhắn", transaction.note ?? "Không có"],
+    [bank ? "Số tài khoản" : "Số điện thoại", transaction.counterpartyAccount],
+    ...(bank ? [] : [["Lời nhắn", transaction.note ?? "Không có"]]),
     ["Phí", transaction.fee === 0 ? "Miễn phí" : formatMoney(transaction.fee)],
     ["Thời gian", `${formatTime(transaction.createdAt)}, ${formatDay(transaction.createdAt)}`],
     ["Mã giao dịch", transaction.reference],
@@ -42,17 +52,17 @@ export default async function TransactionPage({
   return (
     <div className="max-w-md">
       <article className="relative overflow-hidden rounded-t-2xl bg-white px-5 pt-6 pb-8 [mask:linear-gradient(#000_0_0)_top/100%_calc(100%-8px)_no-repeat,radial-gradient(circle_at_8px_0,#000_7px,#0000_7.5px)_bottom_left/16px_8px_repeat-x]">
-        <h1 className="text-muted">{incoming ? "Đã nhận" : "Đã chuyển"}</h1>
+        <h1 className="text-muted">{TITLE[transaction.type][transaction.direction]}</h1>
         <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">
           {formatNumber(transaction.amount)}
           <span className="ml-1 text-2xl font-medium">đ</span>
         </p>
         <p
-          className={`absolute top-6 right-5 -rotate-12 rounded-lg border-2 px-2.5 py-1 text-sm font-bold ${
-            transaction.status === "SUCCEEDED" ? "border-in text-in" : "border-lotus text-lotus"
+          className={`absolute top-4 right-5 -rotate-12 rounded-lg border-2 px-2.5 py-1 text-sm font-bold ${
+            STAMP[transaction.status]
           } ${query.new ? "stamp" : ""}`}
         >
-          {STATUS[transaction.status]}
+          {STATUS_LABEL[transaction.status]}
         </p>
         <dl className="mt-6 divide-y divide-line border-t border-line">
           {rows.map(([name, value]) => (
@@ -63,6 +73,22 @@ export default async function TransactionPage({
           ))}
         </dl>
       </article>
+      {transaction.status === "PROCESSING" && (
+        <p role="status" className="mt-4">
+          <RefreshWhileWaiting />
+          {incoming
+            ? "Đang chờ ngân hàng xác nhận. Tiền sẽ vào ví ngay khi xong."
+            : "Ngân hàng đang chuyển tiền. Bạn có thể rời trang này, PayHub sẽ báo qua email."}
+        </p>
+      )}
+      {transaction.status === "NEEDS_REVIEW" && (
+        <p className="mt-4">Ngân hàng trả lời chậm hơn bình thường. PayHub đang kiểm tra và sẽ báo qua email.</p>
+      )}
+      {transaction.failureReason && (
+        <p className="mt-4">
+          {transaction.failureReason} {incoming ? "Ví của bạn không thay đổi." : "Tiền và phí đã về lại ví."}
+        </p>
+      )}
       <Link href="/" className={`mt-5 ${buttonStyle}`}>
         Về ví
       </Link>
