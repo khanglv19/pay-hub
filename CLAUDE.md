@@ -13,6 +13,7 @@ Trao đổi với chủ dự án (Khang) bằng tiếng Việt đơn giản.
 - Hai user Oracle: `payhub_owner` chạy Flyway, `payhub_app` chạy backend. Bảng mới phải tự `GRANT` quyền vừa đủ cho `${app_user}`.
 - Lỗi trả về dạng ProblemDetail, có `code` và thông báo tiếng Việt.
 - Test dùng Oracle thật qua Testcontainers, không dùng H2.
+- Web viết bằng TypeScript (`strict`, `allowJs: false`), không thêm file JavaScript. Ngoại lệ duy nhất là `eslint.config.mjs` do Next.js sinh ra.
 
 ## Lệnh
 
