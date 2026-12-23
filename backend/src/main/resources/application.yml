@@ -57,6 +57,10 @@ payhub:
   refresh-token-ttl: 7d
   # Mật khẩu tài khoản "admin" đầu tiên khi không chạy dữ liệu demo.
   admin-password: ${PAYHUB_ADMIN_PASSWORD:}
+  loghub:
+    # Để trống khóa thì không gửi log đi đâu.
+    url: ${PAYHUB_LOGHUB_URL:http://localhost:5080}
+    api-key: ${PAYHUB_LOGHUB_API_KEY:}
   mail-from: no-reply@payhub.local
   transfer:
     min-amount: 1000

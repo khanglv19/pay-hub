@@ -2,7 +2,6 @@ package vn.payhub.identity.internal;
 
 import java.time.Clock;
 
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,14 +14,14 @@ class PinService implements PinVerifier {
     private final UserRepository users;
     private final PinRepository pins;
     private final OtpService otps;
-    private final PasswordEncoder passwords;
+    private final PinHasher hasher;
     private final Clock clock;
 
-    PinService(UserRepository users, PinRepository pins, OtpService otps, PasswordEncoder passwords, Clock clock) {
+    PinService(UserRepository users, PinRepository pins, OtpService otps, PinHasher hasher, Clock clock) {
         this.users = users;
         this.pins = pins;
         this.otps = otps;
-        this.passwords = passwords;
+        this.hasher = hasher;
         this.clock = clock;
     }
 
@@ -33,7 +32,7 @@ class PinService implements PinVerifier {
         if (stored.locked()) {
             throw pinLocked();
         }
-        if (!passwords.matches(pin, stored.hash())) {
+        if (!hasher.matches(userId, pin, stored.hash())) {
             int left = stored.failed();
             if (left == 0) {
                 throw pinLocked();
@@ -41,6 +40,9 @@ class PinService implements PinVerifier {
             throw ApiException.unprocessable("PIN_INCORRECT", "Mã PIN không đúng. Bạn còn " + left + " lần thử.");
         }
         stored.succeeded();
+        if (hasher.isOld(stored.hash())) {
+            stored.change(hasher.hash(userId, pin), clock.instant());
+        }
     }
 
     @Transactional
@@ -53,7 +55,7 @@ class PinService implements PinVerifier {
         PinRules.requireStrong(newPin);
         User user = activeUser(userId);
         otps.verify(user, Otp.Purpose.RESET_PIN, otp);
-        pins.lockByUserId(userId).orElseThrow(PinService::noPin).change(passwords.encode(newPin), clock.instant());
+        pins.lockByUserId(userId).orElseThrow(PinService::noPin).change(hasher.hash(userId, newPin), clock.instant());
     }
 
     private User activeUser(long userId) {

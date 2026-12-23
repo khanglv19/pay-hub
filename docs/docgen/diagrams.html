@@ -1,0 +1,72 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:#fff;color:#12303a}
+.d{width:1240px;padding:28px;box-sizing:border-box}
+.row{display:flex;gap:18px;align-items:stretch}
+.col{display:flex;flex-direction:column;gap:14px}
+.box{border:2px solid #cfdee1;border-radius:10px;padding:12px 16px;background:#fff}
+.box h3{margin:0 0 4px;font-size:20px}.box p{margin:3px 0;font-size:16px;color:#55707a}
+.main{border-color:#0a5566;background:#e9f1f2}.core{border-color:#0a5566;background:#0a5566;color:#fff}.core p{color:#e9f1f2}
+.warn{border-color:#b4326b;background:#fdf3f7}.ok{border-color:#14734f;background:#f0f8f4}.bad{border-color:#a8261c;background:#fcf1f0}
+.a{display:flex;align-items:center;justify-content:center;text-align:center;font-size:15px;color:#55707a;min-width:120px}
+.big{font-size:34px;line-height:1;display:block}
+table{border-collapse:collapse;width:100%;font-size:16px}td,th{border:1px solid #cfdee1;padding:9px 12px;text-align:left;vertical-align:top}th{background:#0a5566;color:#fff}
+code{font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+</style></head><body>
+<div class="d" id="architecture"><div class="row">
+ <div class="col" style="width:250px;justify-content:center">
+  <div class="box"><h3>Khách, cửa hàng</h3><p>Trình duyệt, cổng 3100</p></div>
+  <div class="box"><h3>Nhân viên</h3><p>Trình duyệt, /admin</p></div></div>
+ <div class="a"><div><span class="big">→</span>HTTP<br>cookie httpOnly</div></div>
+ <div class="col" style="flex:1">
+  <div class="box"><h3>Web Next.js</h3><p>Vẽ trang và gọi backend từ phía máy chủ; trình duyệt không giữ token</p></div>
+  <div class="box main"><h3>Backend Spring Boot (một ứng dụng, chia module)</h3>
+   <div class="grid">
+    <div class="box"><h3>identity</h3><p>Tài khoản, eKYC, PIN, OTP</p></div>
+    <div class="box"><h3>payment</h3><p>Chuyển, nạp, rút, QR, hoàn</p></div>
+    <div class="box"><h3>bankgateway</h3><p>Gọi ngân hàng, webhook</p></div>
+    <div class="box core"><h3>ledger</h3><p>Sổ cái, nơi duy nhất đổi số dư</p></div>
+    <div class="box"><h3>reconciliation</h3><p>Đối soát sao kê mỗi ngày</p></div>
+    <div class="box"><h3>backoffice</h3><p>Nhân viên, khiếu nại, nhật ký</p></div>
+    <div class="box"><h3>notification</h3><p>Mail biến động số dư</p></div>
+    <div class="box"><h3>observability</h3><p>Log, mã theo dõi</p></div>
+    <div class="box"><h3>shared</h3><p>Money, lỗi, bảo mật</p></div></div></div></div>
+ <div class="col" style="width:250px;justify-content:center">
+  <div class="box core"><h3>Oracle Database</h3><p>Hai user: một chạy migration, một chạy ứng dụng với quyền tối thiểu</p></div>
+  <div class="box warn"><h3>Ngân hàng giả lập</h3><p>Ứng dụng riêng, gọi hai chiều qua HTTP</p></div>
+  <div class="box"><h3>Hộp thư giả (Mailpit)</h3><p>Nhận mọi mail</p></div>
+  <div class="box"><h3>LogHub</h3><p>Không bắt buộc, nhận log</p></div></div>
+</div></div>
+<div class="d" id="transfer"><div class="row" style="align-items:center">
+ <div class="box" style="width:240px"><h3>1. Kiểm tra PIN</h3><p>Transaction riêng, để số lần sai luôn được lưu</p></div>
+ <div class="a" style="min-width:40px"><span class="big">→</span></div>
+ <div class="box main" style="flex:1"><h3>Một transaction Oracle</h3>
+  <div class="grid"><div class="box"><h3>2. Khóa chống trùng</h3><p>Ghi Idempotency-Key làm khóa chính</p></div>
+  <div class="box"><h3>3. Khóa hai ví</h3><p>FOR UPDATE, id nhỏ trước</p></div>
+  <div class="box"><h3>4. Kiểm tra</h3><p>Số dư, hạn mức tháng</p></div>
+  <div class="box core"><h3>5. Ghi bút toán</h3><p>Nợ ví gửi, Có ví nhận và phí</p></div>
+  <div class="box"><h3>6. Xác thực thêm</h3><p>Rủi ro mà chưa có thì hủy tất cả</p></div>
+  <div class="box"><h3>7. Lưu và phát sự kiện</h3><p>Sự kiện nằm cùng transaction</p></div></div></div>
+ <div class="a" style="min-width:40px"><span class="big">→</span></div>
+ <div class="box" style="width:200px"><h3>8. Sau commit</h3><p>Gửi mail cho hai bên, mail lỗi thì gửi lại sau</p></div>
+</div></div>
+<div class="d" id="withdrawal"><div class="row" style="align-items:center">
+ <div class="box main" style="width:270px"><h3>Giữ tiền</h3><p>Ví → Tiền chờ rút, gồm phí</p><p>Giao dịch: Đang xử lý</p></div>
+ <div class="a"><div><span class="big">→</span>gửi lệnh sau commit</div></div>
+ <div class="box warn" style="width:270px"><h3>Ngân hàng xử lý</h3><p>Báo về bằng webhook có chữ ký</p><p>Im lặng thì PayHub tự hỏi lại, cuối ngày còn có đối soát</p></div>
+ <div class="a"><div><span class="big">→</span>chốt đúng một lần</div></div>
+ <div class="col" style="flex:1"><div class="box ok"><h3>Thành công</h3><p>Tiền chờ rút → Đảm bảo thanh toán và Doanh thu phí</p></div>
+ <div class="box bad"><h3>Thất bại</h3><p>Tiền chờ rút → về lại ví, trả cả phí</p></div>
+ <div class="box"><h3>Quá 24 giờ chưa rõ</h3><p>Chuyển nhân viên kiểm tra</p></div></div>
+</div></div>
+<div class="d" id="database"><table>
+<tr><th style="width:190px">Module</th><th>Bảng</th></tr>
+<tr><td>identity</td><td><code>id_users</code>, <code>id_kyc_profiles</code>, <code>id_pins</code>, <code>id_otps</code>, <code>id_refresh_tokens</code>, <code>id_step_ups</code>, <code>id_devices</code></td></tr>
+<tr><td>ledger</td><td><code>lg_accounts</code> (số dư) ← <code>lg_entries</code> (dòng Nợ, Có) → <code>lg_journals</code> (bút toán); <code>lg_daily_balances</code></td></tr>
+<tr><td>payment</td><td><code>pm_transactions</code>, <code>pm_idempotency_keys</code>, <code>pm_limit_usages</code>, <code>pm_fee_rules</code>, <code>pm_merchants</code>, <code>pm_qr_codes</code></td></tr>
+<tr><td>bankgateway</td><td><code>bk_linked_accounts</code>, <code>bk_link_requests</code>, <code>bk_requests</code>, <code>bk_webhooks</code></td></tr>
+<tr><td>reconciliation</td><td><code>rc_runs</code>, <code>rc_statement_lines</code>, <code>rc_mismatches</code></td></tr>
+<tr><td>backoffice</td><td><code>bo_staff</code>, <code>bo_adjustments</code>, <code>bo_disputes</code>, <code>bo_audit_logs</code></td></tr>
+<tr><td>Spring Modulith</td><td><code>event_publication</code> (sự kiện chờ xử lý)</td></tr>
+</table></div>
+</body></html>

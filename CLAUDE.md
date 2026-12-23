@@ -24,11 +24,15 @@ Trao đổi với chủ dự án (Khang) bằng tiếng Việt đơn giản.
 - Test backend: `cd backend && mvn test` (cần Docker; một test: `mvn test -Dtest=TransferTest`)
 - Test ngân hàng: `cd bank-simulator && mvn test`; thử lỗi ngẫu nhiên: `node --env-file=deploy/.env tools/bank-chaos.ts`
 - Kịch bản trình duyệt (cần cả hệ thống đang chạy với dữ liệu demo): `cd web && npm run e2e`
+- Thử tải: bật thêm `deploy/docker-compose.loadtest.yml` rồi `node tools/load-test.ts 32 20`; kết quả ở `docs/load-test.md`
 - Web: `cd web && npm run build && npm run lint` (đọc `web/AGENTS.md`: Next.js 16 khác bản cũ)
+- Tạo lại file Word `docs/PayHub-tai-lieu-du-an.docx`: `cd docs/docgen && npm install && npm run build` (chụp lại hình: `npm run shots`, cần hệ thống đang chạy với dữ liệu demo). Sửa tính năng thì sửa luôn `docs/docgen/build.ts`.
 
 ## Điểm dễ vướng
 
 - Token khách và token nhân viên khác nhau (claim `staff`): `/api/v1/admin/**` chỉ nhận nhân viên, phần còn lại chỉ nhận khách. Vai trò kiểm tra bằng `StaffService.require` trong từng endpoint, đọc lại từ database mỗi lần.
+- PIN băm bằng HMAC với `PAYHUB_DATA_KEY` (`PinHasher`), mật khẩu băm bằng BCrypt. Đổi `PAYHUB_DATA_KEY` là mọi PIN và dữ liệu mã hóa hỏng.
+- Log không được có PIN, OTP, mật khẩu. `LogMasker` che số điện thoại, số tài khoản, email, nhưng chỉ ở phần gửi sang LogHub.
 - Việc gì của nhân viên cũng phải gọi `AuditLog.record` trong cùng transaction với việc đó.
 - Giao dịch trừ tiền của khách phải qua `StepUpPolicy.check` khi đang giữ khóa ví. Một lần xác thực tăng cường gắn với đúng loại, người nhận và số tiền.
 - Người bán chưa được miễn hạn mức tháng khi tự chuyển tiền đi; tiền nhận, hoàn và rút thì không tính vào hạn mức.
