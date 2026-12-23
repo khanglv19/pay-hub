@@ -81,6 +81,10 @@ PayHub ghi mỗi request một dòng log, kèm mã theo dõi `X-Trace-Id`. Muố
 
 Trên máy 4 nhân chạy chung mọi thứ: khoảng 120 đến 150 lần chuyển mỗi giây, không lỗi, không lệch đồng nào. Cách chạy và số đo ở [docs/load-test.md](docs/load-test.md).
 
+## Tài liệu
+
+Tài liệu đầy đủ (kiến trúc, sổ cái, API, cơ sở dữ liệu, kịch bản demo, câu hỏi phỏng vấn): [docs/PayHub-tai-lieu-du-an.docx](docs/PayHub-tai-lieu-du-an.docx).
+
 ## Cách tiền được giữ đúng
 
 - Mỗi giao dịch là một bút toán, tổng Nợ luôn bằng tổng Có. Tạo bút toán lệch sẽ báo lỗi ngay trong code.

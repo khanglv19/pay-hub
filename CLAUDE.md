@@ -26,6 +26,7 @@ Trao đổi với chủ dự án (Khang) bằng tiếng Việt đơn giản.
 - Kịch bản trình duyệt (cần cả hệ thống đang chạy với dữ liệu demo): `cd web && npm run e2e`
 - Thử tải: bật thêm `deploy/docker-compose.loadtest.yml` rồi `node tools/load-test.ts 32 20`; kết quả ở `docs/load-test.md`
 - Web: `cd web && npm run build && npm run lint` (đọc `web/AGENTS.md`: Next.js 16 khác bản cũ)
+- Tạo lại file Word `docs/PayHub-tai-lieu-du-an.docx`: `cd docs/docgen && npm install && npm run build` (chụp lại hình: `npm run shots`, cần hệ thống đang chạy với dữ liệu demo). Sửa tính năng thì sửa luôn `docs/docgen/build.ts`.
 
 ## Điểm dễ vướng
 
