@@ -1,0 +1,56 @@
+name: payhub
+
+services:
+  oracle:
+    image: gvenzl/oracle-free:slim-faststart
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?chưa có trong deploy/.env}
+      PAYHUB_OWNER_PASSWORD: ${PAYHUB_OWNER_PASSWORD:?chưa có trong deploy/.env}
+      PAYHUB_APP_PASSWORD: ${PAYHUB_APP_PASSWORD:?chưa có trong deploy/.env}
+    ports:
+      - "127.0.0.1:1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./oracle-init:/container-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # Hộp thư giả: mọi mail của PayHub nằm ở http://localhost:8025, không gửi ra ngoài.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+  backend:
+    build: ../backend
+    environment:
+      SPRING_PROFILES_ACTIVE: ${PAYHUB_PROFILE:-demo}
+      PAYHUB_DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+      PAYHUB_OWNER_PASSWORD: ${PAYHUB_OWNER_PASSWORD}
+      PAYHUB_APP_PASSWORD: ${PAYHUB_APP_PASSWORD}
+      PAYHUB_JWT_SECRET: ${PAYHUB_JWT_SECRET:?chưa có trong deploy/.env}
+      PAYHUB_DATA_KEY: ${PAYHUB_DATA_KEY:?chưa có trong deploy/.env}
+      PAYHUB_MAIL_HOST: mailpit
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      oracle:
+        condition: service_healthy
+
+  web:
+    build: ../web
+    environment:
+      PAYHUB_BACKEND_URL: http://backend:8080
+    ports:
+      # Không dùng 3000 vì dashboard LogHub đã chiếm cổng đó.
+      - "127.0.0.1:${PAYHUB_WEB_PORT:-3100}:3000"
+    depends_on:
+      - backend
+
+volumes:
+  oracle-data:
