@@ -17,7 +17,7 @@ Trao đổi với chủ dự án (Khang) bằng tiếng Việt đơn giản.
 
 ## Lệnh
 
-- Cả hệ thống: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build` (web :3000, API :8080, hộp thư :8025)
+- Cả hệ thống: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build` (web :3100, API :8080, hộp thư :8025)
 - Test backend: `cd backend && mvn test` (cần Docker; một test: `mvn test -Dtest=TransferTest`)
 - Web: `cd web && npm run build && npm run lint` (đọc `web/AGENTS.md`: Next.js 16 khác bản cũ)
 

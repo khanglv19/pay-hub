@@ -21,7 +21,7 @@ Lần đầu phải tải image Oracle khoảng 1,3 GB nên sẽ lâu.
 
 | Địa chỉ | Là gì |
 | --- | --- |
-| http://localhost:3000 | Ví |
+| http://localhost:3100 | Ví |
 | http://localhost:8025 | Hộp thư giả, xem mã xác minh ở đây |
 | http://localhost:8080/swagger-ui.html | Tài liệu API |
 
@@ -34,6 +34,8 @@ Ba ví mẫu, mỗi ví có 5.000.000đ. Mật khẩu `Demo@12345`, mã PIN `246
 | 0901000003 | Lê Minh Chi |
 
 Khi mở ví mới, số giấy tờ là 12 chữ số bất kỳ (**đừng dùng số thật**). Số kết thúc bằng `000` sẽ bị từ chối để thử trường hợp eKYC không khớp.
+
+Cổng 3100 đang bận thì thêm dòng `PAYHUB_WEB_PORT=3200` (hoặc cổng khác) vào `deploy/.env` rồi chạy lại lệnh trên.
 
 Tắt: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env down`. Thêm `-v` nếu muốn xóa luôn dữ liệu.
 
