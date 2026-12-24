@@ -1,5 +1,6 @@
 # PayHub: ghi chú cho người (và Claude) phát triển tiếp
 
+Đọc trước: `docs/PROGRESS.md` (trạng thái, việc còn mở; dự án đang tạm dừng), rồi `docs/PayHub-tai-lieu-du-an.docx`.
 Bản thiết kế đã duyệt: https://claude.ai/artifact/64iBPt9TU9kzcHEWX3KzX4
 Trao đổi với chủ dự án (Khang) bằng tiếng Việt đơn giản.
 

@@ -4,6 +4,8 @@ Ví điện tử mini viết bằng Java Spring Boot, Oracle và Next.js. Phần
 
 ![Màn hình ví, chuyển tiền và biên nhận](docs/man-hinh.png)
 
+> Dự án tạm dừng từ 24/12/2026, bốn giai đoạn đã xong. Trạng thái và cách làm tiếp: [docs/PROGRESS.md](docs/PROGRESS.md). Tài liệu đầy đủ: [docs/PayHub-tai-lieu-du-an.docx](docs/PayHub-tai-lieu-du-an.docx).
+
 **Đã có:**
 
 - Giai đoạn 1: mở ví, xác minh email, eKYC giả lập, mã PIN, chuyển tiền bằng số điện thoại, hạn mức tháng, lịch sử, mail báo biến động số dư.

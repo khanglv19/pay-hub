@@ -19,7 +19,7 @@ const cover: (Block | TableOfContents)[] = [
   centered("Ví điện tử mini với sổ cái ghi sổ kép", 34, { before: 120, after: 500 }),
   centered("Java 25, Spring Boot 4, Oracle Database, Next.js 16", 22, { color: "55707A", after: 2600 }),
   centered("Tác giả: Khang", 22),
-  centered("Ngày: 23/12/2026", 22),
+  centered("Ngày: 24/12/2026", 22),
   centered("Mã nguồn: https://github.com/khanglv19/pay-hub", 22),
   pageBreak(),
   new Paragraph({ children: [new TextRun({ text: "Mục lục", font: FONT, size: 32, bold: true, color: BRAND })], spacing: { after: 200 } }),
@@ -334,6 +334,35 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
     "Hoàn tiền chỉ hoàn đủ, chưa hoàn một phần.",
     "Chưa liên kết với ví điện tử khác.",
     "Chưa có hệ thống phát hiện gian lận riêng, chỉ có các ngưỡng cố định.",
+  ]),
+
+  // ------------------------------------------------------------------ 14
+  h1("14. Trạng thái và cách làm tiếp"),
+  p("Dự án **tạm dừng từ 24/12/2026**. Cả bốn giai đoạn đã xong và nằm trên nhánh `main`. Lý do dừng: hệ thống chạy được nhưng còn khó dùng."),
+  h2("14.1. Việc nên làm đầu tiên"),
+  p("Trước tiên cần chốt chỗ nào khó dùng nhất. Các điểm dưới đây là phỏng đoán, chưa phải quyết định:"),
+  ...bullets([
+    "Hiện mã OTP ngay trên màn hình ở chế độ demo, thay vì phải mở hộp thư giả.",
+    "Thêm một trang bắt đầu gom ví, trang nhân viên, hộp thư và ngân hàng, kèm nút đăng nhập nhanh bằng tài khoản mẫu.",
+    "Rút ngắn các bước mở ví mới.",
+    "Gom các lệnh bật và tắt vào một file bấm đúp.",
+  ]),
+  h2("14.2. Bản đồ mã nguồn"),
+  ...table(["Muốn sửa", "Xem ở"], [
+    ["Từng module backend", "`backend/src/main/java/vn/payhub/<tên module>`"],
+    ["Dữ liệu mẫu", "`backend/src/main/java/vn/payhub/demo`"],
+    ["Bảng Oracle", "`backend/src/main/resources/db/migration`, thêm file mới chứ không sửa file cũ"],
+    ["Giao diện", "`web/src`"],
+    ["Ngân hàng giả lập", "`bank-simulator`"],
+    ["Chạy bằng Docker", "`deploy`"],
+    ["Tài liệu này", "`docs/docgen/build.ts`"],
+  ], [1, 2.4]),
+  h2("14.3. Các bước làm tiếp"),
+  ...steps([
+    "Đọc `docs/PROGRESS.md` để biết việc còn mở, rồi `CLAUDE.md` để biết quy ước và chỗ dễ vướng.",
+    "Chạy `git pull`, bật hệ thống theo chương 9 và chạy lại test.",
+    "Tạo nhánh mới, sửa, mở pull request, đợi CI đạt rồi merge.",
+    "Cập nhật `docs/PROGRESS.md` và tài liệu này.",
   ]),
 
   // ------------------------------------------------------------------ phụ lục
